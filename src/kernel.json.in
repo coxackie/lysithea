@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "launcher",
+    "KernelForWolframLanguageForJupyter.wl",
+    "{connection_file}"
+  ],
+  "display_name": "Wolfram Language (Lysithea)",
+  "language": "Wolfram Language",
+  "interrupt_mode": "signal"
+}

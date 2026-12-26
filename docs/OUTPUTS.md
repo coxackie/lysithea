@@ -1,0 +1,244 @@
+# Mathematics, plots and controls in Lysithea
+
+[Lysithea](../README.md) · [User guide](GUIDE.md) · [Compatibility](GUIDE.md#compatibility-and-limitations)
+
+- [Mathematics](#automatic-mathematics) · [Live controls](#interactive-mathematics) · [Animations](#animations)
+- [2D plots](#automatic-2d-plots) · [3D previews](#interactive-3d-previews)
+
+The kernel produces standard Jupyter output. What you see depends on the client. Try [The slope of a Gaussian](gaussian.ipynb) for an equation and a plot. Paths beginning with `tests/` refer to examples in the source tree.
+
+## Automatic mathematics
+
+Evaluate an expression normally, without a trailing semicolon. The kernel sends **one** result containing `text/plain` and, for supported values, a standard `text/latex` alternative enclosed in `$$…$$`. The client chooses what to display. This works without a TeX installation, Player, Qt or a second kernel. It is independent of the slider formatter below.
+
+Try the saved notebook `tests/math-m9.ipynb` in the source checkout or run these examples in separate cells in a fresh session:
+
+```wl
+1/2 + 1/3
+D[f[ArcTan[x]], x]
+Inactive[Integrate][1/(1 + t^2), {t, 0, x}]
+Inactive[Sum][x^k/k!, {k, 0, n}]
+{α + β == 5, α - β == 1}
+{{1, 1, 5}, {1, -1, 1}}
+Piecewise[{{0, x < 0}, {x, x <= 1}}, 1]
+```
+
+- **The result, not the input, is formatted.** The first example shows five sixths. `Integrate[1/(1 + x^2), x]` gives an arctangent; `Inactive[Integrate]` keeps the integral sign. Run `x^2 + 1`, `%`, then `Head[%]` in order: the last result is `Plus`, not a string or a formatting wrapper. Jupyter history stays plain. Silent requests skip rich output.
+- Supported values include exact fractions, sums and products, powers, square roots, real `Surd` roots, selected constants, Greek variables and elementary functions, undefined one-letter functions and their derivatives, single-variable calculus, equations, systems, rectangular scalar matrices and ordered piecewise cases. A principal `x^(1/3)` retains its fractional exponent; it is not `Surd[x,3]` for negative `x`.
+- Integers, ordinary reals, strings, flat vectors, ragged lists and unsupported forms keep ordinary output. A client may also fall back to plain text if it cannot render a particular formula. `TeXForm[42]` explicitly requests LaTeX even for an integer. It uses the Engine's own formatter, which can produce commands outside a client's subset. Do not use a string containing TeX to request typesetting.
+- Automatic conversion walks held subexpressions and does not use general `TraditionalForm` or `MakeBoxes` formatting rules. It leaves inactive operands unevaluated. The ordinary plain representation still follows the session's output settings. This is not a sandbox for executing untrusted notebook code.
+- The automatic pass has a one-second budget and checks the held expression (up to 512 leaves, depth 24, 64 KiB) and complete LaTeX (4 KiB including delimiters). Matrices are at most 10 × 10; systems and piecewise conditions have at most 12 rows each, excluding the default case. Unsupported or oversized parts cause the **whole** value to fall back rather than silently dropping terms. Graphics, animations and live controls retain their own formats.
+
+## Interactive mathematics
+
+Run a **literal top-level expression** like this in a fresh cell. In a client supporting Jupyter Widgets v2, release the slider to replace the plot in place. There is no second cell execution.
+
+```wl
+Manipulate[Plot[Sin[a x], {x, 0, 10}], {{a, 2, "Frequency"}, 0.1, 10, 0.1},
+  ContinuousAction -> False]
+```
+
+For a surface, change either or both parameters, then press **Update**. Rotation and zoom are separate client operations. Omit `ContinuousAction -> None` (and its preceding comma) to use release updates instead.
+
+```wl
+Manipulate[Plot3D[Sin[a x] Cos[b y], {x, -3, 3}, {y, -3, 3}],
+  {{a, 2, "Frequency"}, 1, 5, 1}, {{b, 1.5, "Scale"}, 0.5, 3, 0.5},
+  ContinuousAction -> None]
+```
+
+To recompute **during** a drag, request `ContinuousAction -> True`. The client may combine intermediate values. For expensive surfaces use release or the Update button. The example notebook `tests/widgets-m8.ipynb` contains six panels with saved starting results. Run each expression in its **own** cell:
+
+```wl
+Manipulate[Plot[{Sin[a x], Cos[b x]}, {x, 0, 2 Pi},
+  PlotRange -> {-1.1, 1.1}, PlotStyle -> {Directive[Red, Thick], Blue},
+  AxesLabel -> {"time", "wave"}, ImageSize -> {520, 280}],
+  {{a, 1}, 0.1, 5, 0.1}, {{b, 2}, 0.1, 5, 0.1}, ContinuousAction -> True]
+```
+
+```wl
+Manipulate[ParametricPlot3D[{(a + Cos[v]) Cos[u], (a + Cos[v]) Sin[u], Sin[v]},
+  {u, 0, 2 Pi}, {v, 0, 2 Pi}, PlotRange -> All, PlotStyle -> Orange],
+  {a, 2, 4, 0.25}]
+```
+
+```wl
+Manipulate[Sin[a] + a^2, {a, 0, 4, 0.1}, ContinuousAction -> True]
+```
+
+```wl
+Manipulate[TraditionalForm[y == a x^2 + b], {a, 1, 4, 1}, {b, -3, 3, 1}]
+```
+
+The same `execute_result` includes the view, plain text and, when applicable, the **initial** SVG, Plotly figure or LaTeX. A non-widget client can show a static result. Changing a parameter updates only the live output, not the original bundle or a saved notebook. Rerun the source after reopening or restarting; no automatic restoration or code execution on open is required. `Head[%]` after a supported input is `Manipulate`, not `Graphics` or a widget. Jupyter history records the initial plain fallback. Callbacks do not touch `In`, `Out`, `$Line` or the execution count.
+
+### Supported expressions and controls
+
+- One to three independent real parameters, **all used** in the formulas. Write `{a, min, max}`, `{a, min, max, step}`, `{{a, initial}, min, max, step}` or `{{a, initial, "Label"}, min, max, step}`. The initial value defaults to the minimum. The step is optional even with an initial value: an omitted step selects a decimal float grid of roughly 100–1,000 intervals. Explicit all-integer specs give integer sliders. Labels are plain strings up to 64 characters without controls or angle brackets.
+- Use literal integers or machine reals of magnitude at most 1,000,000. Increasing ranges must span at least `10^-6`; use a positive step of at least `10^-8`, at most 100,000 intervals, and put both the initial value and maximum on the grid. Plot endpoints also accept `Pi` and literal multiples like `-Pi` or `2 Pi`. Use distinct `Global` symbols for parameters and coordinates. Their global values are neither read by the plot nor overwritten.
+- Formulas use declared variables, numeric literals, `Pi`, `E`, addition, multiplication, integer powers from −8 to 8 and unary `Sin`, `Cos`, `Tan`, `Exp`, `Log`, `Sqrt`, `Abs`. Use `Sqrt[a]`, not a fractional exponent. Plot sampling uses numerical arguments.
+- **Plots:** `Plot` and `PolarPlot` accept one formula or a list of 1–8. `ParametricPlot` accepts one coordinate pair and one domain. `Plot3D` accepts one formula; `ParametricPlot3D` accepts one coordinate triple and **two** domains (surface, not space curve).
+- **Plot options:** literal, non-repeated rules for `PlotRange` (e.g. `All`, `{-1,1}` or one range per axis), `AxesLabel` (short plain strings or `None`) and `PlotStyle` (supported named colors, `RGBColor`, `GrayLevel`). For multiple curves give one style per curve, or a common style. In 2D use e.g. `Directive[Blue, Thick, Dashed]` and `ImageSize -> 400` or `ImageSize -> {480,300}` (32–2048 pixels per side). 3D needs one solid opaque color. The usual [SVG](#automatic-2d-plots) and [3D](#interactive-3d-previews) conversion limits apply; clipping a 3D face is unsupported.
+- **Mathematics:** a finite real calculation gives `text/plain` (machine arithmetic, up to 12 significant digits). With free display letters `x`, `y`, `z`, `t`, or a binary `==`, the result also includes `text/latex`. A parameter takes precedence over a display letter. Expressions are shown by substitution, **not** simplified or solved. An outer `TraditionalForm` or `TeXForm` requests typesetting even for a number. This is a small formatter, not arbitrary TeX, `MakeBoxes` or a general evaluator.
+- Only one optional final `Manipulate` rule: `ContinuousAction -> False` (default release behavior), `True` (continuous) or `None` (manual). No general `Dynamic`, arbitrary functions, initialization, custom setters or dependency tracking.
+- Validation happens **before** evaluating direct `Manipulate` input because the Engine can evaluate bounds and options even when the body is held. Rejected direct expressions remain inside `HoldComplete` and get a text notice. A trailing `;` suppresses the direct form. Looking up a value, assignments, printing, completion, silent requests and `user_expressions` do not create panels. Ordinary nested Wolfram code, explicit evaluation, hooks and assignments still have normal Wolfram semantics; this is not a sandbox for untrusted notebooks. `ListAnimate` remains a separate, precomputed path.
+
+### Three controls and exact results
+
+See `tests/widgets-m10.ipynb`. Three numeric controls share the same grids, update modes and aggregate limits. Ordinary controls and plot coordinates with upvalues are refused before name inspection. Delayed values alone are supported. Changing `Manipulate` defaults prevents new panels.
+
+```wl
+Manipulate[Plot[a Sin[b x + c], {x, 0, 2 Pi}, PlotRange -> {-3, 3}],
+  {{a, 1, "Amplitude"}, 0.5, 2.5, 0.5}, {{b, 1, "Frequency"}, 1, 4, 1},
+  {{c, 0, "Phase"}, -3, 3, 0.25}, ContinuousAction -> True]
+```
+
+A **separate exact subset** computes one result on release. Run these in separate cells:
+
+```wl
+Manipulate[D[Sin[a x], x], {a, -10, 10, 1}]
+```
+
+```wl
+Manipulate[Expand[(x + a)^3], {a, -10, 10, 1}]
+```
+
+The other single-result templates are `D[Cos[a x], x]`, `D[Exp[a x], x]`, `Expand[(x + a)^8]` and `Integrate[Sin[a x], x]`. Use exactly `{a, lo, hi, 1}` with integer literals `-10 ≤ lo < hi ≤ 10`, starting at `lo`. **Any panel containing the integral requires `1 ≤ lo < hi ≤ 10`.** The `Global` names `a` and `x` are fixed syntax, not variables read by the computation. No labels, extra options, floats, other degrees or general calculus. Each answer is checked before plain text and LaTeX rendering. The entire exact panel shares a four-second / 128 MiB budget. Changed symbolic defaults or assumptions can disable it until restored.
+
+**Two literal `Column` panels** use the same exact grids. At 3 the first gives `3 Cos[3 x]`, `-Cos[3 x]/3` and three sine cycles. Try −3, 0 and 3 in the second. Each change replaces three ordered results together. Saved output includes a four-line summary of the initial parameter, both results, the plotted function and its domain (plain text and equivalent HTML), not just one formula or graphic. Arbitrary `Column` contents are not evaluated.
+
+```wl
+Manipulate[
+  Column[{D[Sin[a x], x], Integrate[Sin[a x], x], Plot[Sin[a x], {x, 0, 2 Pi}]}],
+  {a, 1, 10, 1}]
+```
+
+```wl
+Manipulate[Column[{a^2, Expand[(x + a)^3], Plot[(x + a)^3, {x, -5, 5}]}],
+  {a, -3, 3, 1}]
+```
+
+### Finite numeric choices
+
+See `tests/widgets-choices.ipynb`. Ordinary formulas and plots can mix sliders and selection controls, up to three controls in total. A literal list gives a Dropdown; use `ControlType -> RadioButtonBar` for RadioButtons or `ControlType -> PopupMenu` for an explicit Dropdown. Run these examples in separate cells:
+
+```wl
+Manipulate[y == a x^2, {a, {-3, -0.5, 1, 2.5}}]
+```
+
+```wl
+Manipulate[Plot[a Sin[b x], {x, 0, 2 Pi}, PlotRange -> {-3, 3}],
+  {{a, 1, "Amplitude"}, {0.5 -> "Half", 1 -> "Unit", 2 -> "Double"}, ControlType -> RadioButtonBar},
+  {{b, 1, "Frequency"}, 1, 5, 1}, ContinuousAction -> None]
+```
+
+Use 2–8 distinct integer or machine-real literals (magnitude ≤1,000,000), either all bare or all `number -> "label"`. Labels are nonempty plain strings up to 64 characters, without controls or angle brackets. The first item is the default; an explicit initial value must match a listed literal, including its numeric type. Ordering is preserved. The kernel maps indices to numbers, never labels to code. `ContinuousAction -> None` waits for **Update** across all controls. No boolean/string values, computed lists or selection controls in the exact calculus and `Column` templates.
+
+**The fixed function selector** is separate. Only this literal order, variable names and pole-free interval are supported; the kernel selects a fixed numeric function by index, never by interpreting a label.
+
+```wl
+Manipulate[Plot[f[x], {x, -1, 1}], {f, {Sin, Cos, Tan}}]
+```
+
+### Protocol and lifetime
+
+`src/WidgetUtilities.wl` opens `jupyter.widget` comms with metadata version `2.1.0`. Sliders, Dropdowns and RadioButtons, an optional Button and Output precede the VBox referencing them as `IPY_MODEL_<id>`. Controls use `@jupyter-widgets/controls` 2.0.0 and Output uses `@jupyter-widgets/output` 1.0.0. The `application/vnd.jupyter.widget-view+json` view is version 2.0. The kernel owns `OutputModel.outputs` (one or three `display_data` records, empty `msg_id`), not stream capture. It answers `request_state` without rendering, accepts just an on-grid numeric `value` patch, a selection `index` (zero-based integer within that control's list) or a button `custom` click. Accepted selection changes get `echo_update`; clearing the required selection (`index: null`) gets an authoritative `update` restoring the current index without redrawing. Output and state replies remain authoritative `update` messages. No frontend source, output patches, binary payloads or client-created models. Comms get busy/idle with their own parent, not a shell reply, `execute_input` or cell-wide clear.
+
+There are at most 16 panels per kernel. Opening another closes the oldest. Closing any member releases its whole panel; shutdown or restart drops all panels. Input is capped at 128 leaves, depth 20 and 16 KiB of Wolfram expression storage. Rendering has a ten-second and 256 MiB working budget, an 8 MiB rich-data storage cap and the existing graphics conversion limits. Changing defaults of any supported plot family, `Graphics` or `Graphics3D` disables live plotting to avoid inherited callbacks. Initial rendering failure gives text instead of a broken widget. Interrupt or failure during an update puts an error in that Output only; change the value or press **Update** again to retry.
+
+**Long plotting sessions:** the panel limit does not bound total Engine memory. On Linux with Engine 15.0.0, repeatedly computing a sine `Plot` increased memory even in a standalone test without Jupyter. For expensive plots, prefer updates on release or a manual **Update** button where supported. Restarting releases the process but loses live variables and controls.
+
+## Animations
+
+**Moving plots.** Try this in one cell:
+
+```wl
+ListAnimate[
+  Table[Plot[Sin[x + t], {x, 0, 2 Pi}], {t, 0, 6, .2}],
+  10]
+```
+
+This generates 31 frames at 10 fps. For a steady scale when the data changes, set the same `PlotRange` and `ImageSize` in each plot. Use equally sized, precomputed 2D graphics supported by the SVG renderer below. Lysithea converts the frames together with the optional `rsvg-convert` from `librsvg`. The build records its absolute path in the kernelspec (`LYSITHEA_RSVG_CONVERT`). Use `--rsvg-convert PATH` to select it explicitly or rebuild after installing the tool. No display or Player is needed. If the converter is missing or any frame is unsupported, the whole animation falls back to text. The SVG renderer also supports animated sequences of simple shapes with colored or transparent backgrounds.
+
+**Image sequences.** No external converter is needed. Evaluate these in separate cells:
+
+```wl
+frames = Table[
+  Image[Table[Boole[Abs[y - 45 - 30 Sin[x/18. - k Pi/12]] > 2], {y, 90}, {x, 240}]],
+  {k, 0, 23}];
+```
+
+```wl
+AnimatedImage[frames, FrameRate -> 12]
+```
+
+Or use `ListAnimate[frames, 12]`. These are alternatives, not two steps. No `Get`, export or client-specific command is needed. A saved notebook plays offline in clients with animated PNG support. Some clients will show only the first frame. In Iocaste and Ersa with native playback, press **Play** or drag the frame slider.
+
+Lysithea adds an 8-bit animated PNG under the standard `image/png` key alongside plain text. Playback controls belong to the client; repetition, direction and autoplay settings are not a portable part of the interface. `AnimatedImage` uses its explicit frame rate or derives timing from its duration. For the simple `ListAnimate` form, a numeric second argument or `AnimationRate -> n` sets frames per second; the preview uses 10 fps when automatic. The original values in `Out` and assignments are unchanged. A list by itself remains a list, and `;` suppresses output as usual.
+
+Use **2–100 equal-sized frames** of one kind, up to 8,192 pixels per side, 64 MiB of full RGBA canvases combined, and 20 ms to 60 seconds per frame. Display conversion has a five-second limit and a 12 MiB PNG limit before base64. For plots, the intermediate tiled image must also fit the canvas limits. The converter reads only generated SVG, not Wolfram code. `ListAnimate` support depends on Engine 15's standard held form and accepts a narrower set of literal plot data than static display. `Animate` and general `Manipulate` are not sampled. No built-in is redefined for animation.
+
+The kernel produces the same Jupyter representations for all clients. Wolfram-specific evaluation and formatting belong in Lysithea, not in a notebook engine or desktop.
+
+## Automatic 2D plots
+
+Try these cells in order. No setup cell is needed:
+
+```wl
+p = Plot[Sin[x], {x, 0, 2 Pi}, ImageSize -> 400]
+```
+
+```wl
+{Head[p], Head[%]}
+```
+
+Expect a sine curve and `{Graphics, Graphics}`. Assignments and `Out` remain symbolic. A trailing `;` suppresses output. Each displayed result gets its own MIME bundle.
+
+```wl
+Plot[Sin[x], {x, -Pi, Pi}, Frame -> True, Axes -> False,
+  FrameLabel -> {x, "sin(x)"}, GridLines -> Automatic, ImageSize -> 420]
+```
+
+- **SVG** works directly for common `Plot`, `ListPlot`, `ListLinePlot`, some parametric and filled plots, and simple `Graphics`. No converter is needed for static SVG. Use a client that displays `image/svg+xml`.
+- Supported shapes include lines, points, polygons, indexed geometry, disks, circles, ellipses, rectangles, straight solid arrows and short literal text. Try `Graphics[{Blue, Disk[]}, Background -> LightYellow]`. Linear axes, numeric ticks, clipping, full frames, plain titles and labels, and automatic or explicit grid lines are supported. Layout and typography are approximate. See `tests/svg-m6.ipynb` in the source tree.
+- **Text** is always available. An unsupported primitive or option (for example an arc, a partial frame, styled title or custom tick function) rejects the whole preview. Conversion is bounded to two seconds, 10,000 drawn coordinates and 32–2,048 pixels per side. Plain lists of graphics are not rendered individually. An existing `Image` still gets a native PNG.
+
+## Interactive 3D previews
+
+Evaluate an ordinary surface in a code cell:
+
+```wl
+Plot3D[Sin[x y], {x, -2, 2}, {y, -2, 2}]
+```
+
+Or try a parametric surface:
+
+```wl
+ParametricPlot3D[
+  {(2 + Cos[v]) Cos[u], (2 + Cos[v]) Sin[u], Sin[v]},
+  {u, 0, 2 Pi}, {v, 0, 2 Pi}]
+```
+
+In Iocaste with OpenGL, drag to rotate, Shift+drag to pan and scroll to zoom. **Reset** restores the initial view. Right-click the plot and select **Export as PNG…** to save the current view separately. Try `tests/scenes-m6.ipynb` for four saved interactive examples or `tests/scenes-3d.ipynb` for historical outputs that also contain PNGs. No setup cell, Plotly installation, JavaScript or kernel connection is required for viewing or exporting a saved scene in Iocaste.
+
+Lysithea converts the **evaluated** `Graphics3D` to a Plotly `mesh3d` with optional `scatter3d` lines for the mesh and boundary. It does not rerun the plot, resample the function or change `Mesh` options. Assignments and `%` still give `Graphics3D`. The same MIME bundle goes to every client:
+
+- **Interactive geometry and presentation** for supported opaque, uniformly colored polygons, including indexed `GraphicsComplex` faces and simple solid lines. The viewer controls interaction, not the kernel.
+- **No automatic static PNG.** A viewer without a compatible 3D renderer may show only text, including Ersa 0.2.0 for multi-trace figures. Existing notebooks keep their saved alternatives until the output is replaced, for example by re-execution.
+- **Plain text** always. Symbolic primitives such as `Graphics3D[Sphere[]]`, mixed unsupported primitives, transparency, per-vertex colors, clipped geometry and unsupported styles or options fall back as a whole, not as incomplete meshes.
+
+For example, try a custom view with the axes independent of the frame:
+
+```wl
+Plot3D[Cos[x] Sin[y], {x,-Pi,Pi}, {y,-Pi,Pi},
+  AxesLabel->{x,y,"height"}, Ticks->{{{-Pi,"−π"},{0,"0"},{Pi,"π"}},Automatic,{-1,0,1}},
+  Background->RGBColor[.94,.96,1], Boxed->False, BoxRatios->{3,2,1},
+  ViewPoint->{2,-3,2}, ViewProjection->"Orthographic"]
+```
+
+`layout.scene` carries an opaque background (white by default), individual axes with titles, tick arrays and non-clipping ranges, data or manual proportions, and a centered +Z-up camera. `layout.meta.sceneBox` is a boolean hint for `Boxed`, **not** an axis switch. Plotly itself need not draw that frame. Bare `Graphics3D` defaults to no axes and a box. Ordinary `Plot3D` supplies axes and `{1,1,0.4}` proportions; parametric surfaces normally use data proportions.
+
+This is a preview. Automatic tick positions, numeric text, camera distance, lighting, shading and placement of labels can differ from Player. Use simple strings or symbols for labels, and `Automatic`, `None`, numeric positions or `{position,label}` pairs for each axis's ticks. A maximum of 64 ticks per axis and 128 UTF-8 bytes per plain label or title applies. Unsupported options such as tick callbacks, styled labels, non-default axis origins, polar cameras and transparency reject the preview. The converter does not call user tick generators or release held labels. Use trusted notebooks only; these limits apply to display, not notebook evaluation.
+
+Lysithea processes common indexed faces in batches using Wolfram's built-in virtual machine. It caches only the conversion code, not previous plots. Uncertain or concave faces still go through the general triangulator. This speeds up producing an interactive figure, not sampling the function or rotating an existing output.
+
+Conversion is limited to five seconds, 20,000 vertices, 40,000 triangles, 120,000 input references, 3–16 corners per face, 1,024 line paths, 32 line traces and 65,536 line samples including gaps. An unsupported or oversized scene gets text instead. Standalone 3D preview navigation needs no widget runtime.

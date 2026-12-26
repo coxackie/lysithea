@@ -1,0 +1,21 @@
+# Local records and independent AUR checkout
+/.private/
+
+# Build products and developer tooling
+/build/
+/build-*/
+/compile_flags.txt
+*.o
+*.d
+*.core
+core
+*.pkg.tar.*
+*.src.tar.*
+__pycache__/
+*.pyc
+
+# Notebook scratch files and kernel connections
+/*.ipynb
+.ipynb_checkpoints/
+kernel-*.json
+cyllene-*.json
