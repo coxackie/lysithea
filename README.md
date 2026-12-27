@@ -17,9 +17,9 @@ Open [The slope of a Gaussian](docs/gaussian.ipynb) in a notebook editor
 such as [Iocaste](https://github.com/coxackie/iocaste). The equation and
 plot are saved in the notebook, so you can read it without starting the Engine.
 
-To experiment, select **Wolfram Language (Lysithea)**, change `Exp[-x^2]`
-to `Exp[-2 x^2]` and run both code cells in order. What happens to the
-steepest slope as the curve gets narrower?
+Select **Wolfram Language (Lysithea)**. Iocaste may shorten this to
+**Wolfram Language**. Change `Exp[-x^2]` to `Exp[-2 x^2]` and run both code
+cells in order. What happens to the steepest slope as the curve gets narrower?
 
 In a client with Jupyter Widgets v2 support, try a [live slider](docs/OUTPUTS.md#interactive-mathematics)
 in a new cell:
@@ -31,17 +31,20 @@ Manipulate[Plot[Exp[-a x^2], {x, -3, 3}], {a, 1, 5, 1}]
 ## Build from source
 
 On Linux x86-64, install the [build dependencies](docs/INSTALL.md#manual-build),
-including the Wolfram Engine 15 SDK. Then run this in the source directory
-to install **for your user only**, without `sudo`:
+including Wolfram Engine 15 or later with its SDK (tested on 15).
+If Lysithea is already installed, [check the registration first](docs/INSTALL.md#switching-from-a-private-build):
+this command overwrites `kernel.json` in the target directory.
+
+From the source directory, install **for your user only**, without `sudo`:
 
 ```sh
 python3 build.py --prefix "$HOME/.local"
 ```
 
 This also [registers the kernel](docs/INSTALL.md#check-kernel-discovery) in
-`~/.local/share/jupyter/kernels/lysithea/`. Restart your client and choose
-**Wolfram Language (Lysithea)**. Each session uses one licensed Engine process.
-Only run notebooks you trust.
+`~/.local/share/jupyter/kernels/lysithea/`. Restart your client and
+[try the notebook](#try-it-in-a-notebook). Each session uses one licensed
+Engine process. Only run notebooks you trust.
 
 **0.1.0 beta.** [Upgrading](docs/INSTALL.md#switching-from-a-private-build) · [Arch Linux](docs/INSTALL.md#arch-linux) · [Uninstall](docs/INSTALL.md#uninstall)
 

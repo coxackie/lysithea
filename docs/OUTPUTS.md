@@ -157,7 +157,12 @@ ListAnimate[
   10]
 ```
 
-This generates 31 frames at 10 fps. For a steady scale when the data changes, set the same `PlotRange` and `ImageSize` in each plot. Use equally sized, precomputed 2D graphics supported by the SVG renderer below. Lysithea converts the frames together with the optional `rsvg-convert` from `librsvg`. The build records its absolute path in the kernelspec (`LYSITHEA_RSVG_CONVERT`). Use `--rsvg-convert PATH` to select it explicitly or rebuild after installing the tool. No display or Player is needed. If the converter is missing or any frame is unsupported, the whole animation falls back to text. The SVG renderer also supports animated sequences of simple shapes with colored or transparent backgrounds.
+This generates 31 frames at 10 fps. For a steady scale when the data changes, set the same `PlotRange` and `ImageSize` in each plot. Use equally sized, precomputed 2D graphics supported by the SVG renderer below. The SVG renderer also supports animated sequences of simple shapes with colored or transparent backgrounds.
+
+Lysithea converts the frames together using `rsvg-convert` from `librsvg`. No display or Player is needed. If the converter is missing or any frame is unsupported, the whole animation falls back to text.
+
+- **Arch package:** Install `librsvg` at any time. The package already specifies `/usr/bin/rsvg-convert`; no rebuild is needed.
+- **Manual build:** `build.py` records the converter’s absolute path in the kernelspec (`LYSITHEA_RSVG_CONVERT`) if it finds the tool or you pass `--rsvg-convert PATH`. If neither happened, rebuild after installing `librsvg`.
 
 **Image sequences.** No external converter is needed. Evaluate these in separate cells:
 

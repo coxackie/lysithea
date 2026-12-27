@@ -12,13 +12,17 @@ Choose **one** method: [install for your user](#install-for-your-user) from sour
 
 Install:
 
-- Wolfram Engine with its LibraryLink headers, WSTP DeveloperKit and shared WSTP library;
+- Wolfram Engine 15 or later (tested on 15) with its LibraryLink headers, WSTP DeveloperKit and shared WSTP library;
 - a C17 compiler, ZeroMQ headers and library, and Python 3.9+ (standard library, build only);
 - optionally, `rsvg-convert` from `librsvg` for animations of supported 2D plots. Static SVG and image sequences do not need it.
 
 ### Install for your user
 
-On Linux, use your existing Wolfram Engine and [build dependencies](#manual-build). The Engine can be installed system-wide. From the Lysithea source directory, run **without `sudo`**:
+On Linux, use your existing Wolfram Engine and [build dependencies](#manual-build). The Engine can be installed system-wide.
+
+**Already installed?** Shut down running Lysithea kernels and [check the registration](#switching-from-a-private-build) first. The command overwrites `~/.local/share/jupyter/kernels/lysithea/kernel.json`.
+
+From the Lysithea source directory, run **without `sudo`**:
 
 ```sh
 python3 build.py --prefix "$HOME/.local"
@@ -29,7 +33,7 @@ This one command installs both parts:
 - `~/.local/lib/lysithea/` — the launcher, adapter files and original MIT notice (`LICENSE`);
 - `~/.local/share/jupyter/kernels/lysithea/kernel.json` — the Jupyter registration, with absolute paths to those files.
 
-Do **not** run `jupyter kernelspec install --user` as a second step. You don't need the Jupyter CLI to install the kernel or use it in Iocaste. To update your own installation, shut down its kernels and rerun the command with the same prefix. It overwrites `kernel.json`.
+Do **not** run `jupyter kernelspec install --user` as a second step. You don't need the Jupyter CLI to install the kernel or use it in Iocaste. To update your manual installation, rerun the command with the same prefix.
 
 ### Check kernel discovery
 
@@ -69,16 +73,26 @@ Use `--prefix` for a working installation. To **stage without installing**, use 
 
 ### Arch Linux
 
-The `lysithea` recipe targets Arch Linux x86-64. It needs `base-devel`, Python,
-`zeromq` and a separately supplied `wolframengine>=15` with the SDK. The optional
-`librsvg` provides `rsvg-convert`. See [Arch packaging](../packaging/README.md#arch-linux)
-for the source and verification steps. AUR submission is separate and manual.
+On Arch Linux x86-64, install `base-devel` and `git`. Install and activate
+Wolfram Engine separately. Its package must provide `wolframengine>=15` and
+include the [SDK](#manual-build). See the [wolframengine AUR entry](https://aur.archlinux.org/packages/wolframengine).
+`makepkg` doesn’t fetch AUR dependencies.
 
-Build the reviewed recipe with `makepkg` as a regular user. Inspect the package
-and the proposed pacman transaction before installing with `pacman -U`. The
-package registers `lysithea` in `/usr/share/jupyter/kernels/lysithea/` and also
-installs the notice at `/usr/share/licenses/lysithea/LICENSE`. Do not also run
-`build.py` or `jupyter kernelspec install`.
+For a fresh install, clone the [lysithea AUR recipe](https://aur.archlinux.org/packages/lysithea):
+
+```sh
+git clone https://aur.archlinux.org/lysithea.git
+cd lysithea
+```
+
+Review the `PKGBUILD` and accompanying files. If you trust them, run `makepkg -si`
+as a regular user. This can install Python for the build and `zeromq` from the
+official repositories. Add `librsvg` for [plot animations](OUTPUTS.md#animations).
+
+The package registers `lysithea` in `/usr/share/jupyter/kernels/lysithea/` and
+installs the notice at `/usr/share/licenses/lysithea/LICENSE`. Don’t mix package
+and manual installs in the same prefix or register the kernel twice. No separate
+`build.py` or `jupyter kernelspec install` step is needed.
 
 ## Switching from a private build
 
