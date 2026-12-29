@@ -94,10 +94,10 @@ layoutNode[h_HoldComplete] := layoutText[h];
 
 compose[held_] := Module[{dims, source},
     require[LeafCount[held] <= 100001 && Depth[held] <= 65];
-    require[MatchQ[held, HoldComplete[_Graphics]] || !FreeQ[held, _Graphics]];
+    require[MatchQ[held, HoldComplete[_Graphics | _Graph]] || !FreeQ[held, _Graphics | _Graph]];
     {dims, source} = layoutChild[held];
     require[panelCount > 0 && Min[dims] >= 32];
-    If[!MatchQ[held, HoldComplete[_Graphics | _Legended]],
+    If[!MatchQ[held, HoldComplete[_Graphics | _Graph | _Legended]],
         source = Last[layoutBox[dims, canvas[Automatic] <> placeBox[{dims, source}, {0, 0}]]]];
     require[StringQ[source] && Length[ToCharacterCode[source, "UTF8"]] <= 2^20];
     {dims, source}

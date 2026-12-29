@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preview small [graphs and networks](docs/OUTPUTS.md#graphs-and-networks)
+  as static SVGs, including directed edges, loops, parallel edges and weight
+  labels. See `tests/graphs.ipynb` for saved examples.
+
 - Typeset more [mathematical answers](docs/OUTPUTS.md#automatic-mathematics),
   including complex numbers, solution rules, conditions, Taylor and Laurent
   series, iterated calculus and selected special functions. See

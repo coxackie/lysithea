@@ -76,7 +76,7 @@ If[
 	richData[image_Image] := With[{bytes = Quiet[ExportByteArray[image, "PNG"]]},
 		If[ByteArrayQ[bytes] && Length[bytes] > 0, <|"image/png" -> BaseEncode[bytes]|>, <||>]
 	];
-	richData[graphic : (_Graphics | _Legended | _Labeled | _Framed | _Row | _Column | _Grid)] := With[{frame = WolframLanguageForJupyter`Graphics`svgFrame[graphic]},
+	richData[graphic : (_Graphics | _Graph | _Legended | _Labeled | _Framed | _Row | _Column | _Grid)] := With[{frame = WolframLanguageForJupyter`Graphics`svgFrame[graphic]},
 		If[MatchQ[frame, {_List, _String}], <|"image/svg+xml" -> Last[frame]|>, <||>]
 	];
 	richData[graphic_Graphics3D] := With[{figure = WolframLanguageForJupyter`Mesh3D`preview[graphic]},

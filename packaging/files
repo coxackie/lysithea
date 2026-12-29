@@ -27,9 +27,12 @@ src/GraphicsCharts.wl
 src/GraphicsCurves.wl
 src/GraphicsDecorations.wl
 src/GraphicsDensity.wl
+src/GraphicsGraphPlot.wl
+src/GraphicsGraphs.wl
 src/GraphicsInsets.wl
 src/GraphicsLayout.wl
 src/GraphicsLegends.wl
+src/GraphicsNetwork.wl
 src/GraphicsPanels.wl
 src/GraphicsRaster.wl
 src/GraphicsText.wl
@@ -64,6 +67,8 @@ tests/geometry.ipynb
 tests/geometry.py
 tests/graphics.ipynb
 tests/graphics.py
+tests/graphs.ipynb
+tests/graphs.py
 tests/headless.py
 tests/layouts.ipynb
 tests/layouts.py

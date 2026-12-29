@@ -3,7 +3,7 @@
 [Lysithea](../README.md) · [User guide](GUIDE.md) · [Compatibility](GUIDE.md#compatibility-and-limitations)
 
 - [Mathematics](#automatic-mathematics) · [Tables](#tables) · [Live controls](#interactive-mathematics) · [Animations](#animations)
-- [2D plots](#automatic-2d-plots) · [Layouts](#combining-plots) · [3D previews](#interactive-3d-previews)
+- [2D plots](#automatic-2d-plots) · [Graphs and networks](#graphs-and-networks) · [Layouts](#combining-plots) · [3D previews](#interactive-3d-previews)
 
 The kernel produces standard Jupyter output. What you see depends on the client. Try [The slope of a Gaussian](gaussian.ipynb) for an equation and a plot. Paths beginning with `tests/` refer to examples in the source tree.
 
@@ -253,6 +253,26 @@ Lysithea converts **the geometry already computed by the Engine** to `image/svg+
 
 Conversion is limited to two seconds, 10,000 drawn coordinates, 32–2,048 pixels per side and a 1 MiB SVG body. `Raster` accepts up to 4,096 cells per array. Density images share a 262,144-pixel budget. If a large field falls back, try fewer `PlotPoints`, lower `MaxRecursion` or a smaller `ImageSize`; these are explicit changes to your input, not automatic retries.
 
+## Graphs and networks
+
+Open `tests/graphs.ipynb` for saved examples or try a weighted path:
+
+```wl
+Graph[{DirectedEdge[1, 2], DirectedEdge[2, 3]},
+  VertexCoordinates -> {{0, 0}, {1, 1}, {2, 0}}, VertexLabels -> "Name",
+  EdgeWeight -> {2, 3}, EdgeLabels -> "EdgeWeight"]
+```
+
+The result includes a static SVG and plain text. The diagram works offline, but its vertices aren’t draggable. `Out` retains the `Graph`, so you can still use it in graph calculations.
+
+- **`Graph`:** directed and undirected edges, isolated vertices, loops and parallel edges. Use integers, short strings or simple unassigned symbols as vertices. Show names, indices, numeric weights or short custom labels. Simple colors, vertex sizes, edge thicknesses, backgrounds and string titles are supported.
+- **Layout:** supply 2D `VertexCoordinates`, leave `GraphLayout` on `Automatic` or choose a supported layout such as `"CircularEmbedding"`, `"SpringEmbedding"` or `"LayeredDigraphEmbedding"`. Sizes, edge routing, arrowheads and label placement are approximate. Edges can cross.
+- **`GraphPlot`:** selected straight-edge `Graphics` results from Engine 15, up to 128 vertices without names or 32 with names, and 256 edges. Lysithea uses the computed geometry rather than laying out the graph again.
+
+`Graph` previews accept 1–128 vertices and up to 256 edges, with at most two loops per vertex and three edges per pair counting both directions. Keep string labels to 32 characters, titles to 64 and numeric `ImageSize` widths to 128–1,024 pixels. `GraphEmbedding` has half a second within the [2D conversion limits](#automatic-2d-plots).
+
+**Fallback is all or nothing.** Tagged edges, ambiguous label or style rules and unsupported options such as custom drawing functions leave the entire figure as text. The same applies if a limit is exceeded or an edge or label cannot fit.
+
 ## Combining plots
 
 Use `Row`, `Column` or a rectangular `Grid` to return one static figure. For example:
@@ -269,7 +289,7 @@ Column[{
 }, Alignment -> Center]
 ```
 
-Open `tests/layouts.ipynb` for twelve saved examples. The figure is a single SVG with a plain-text alternative. `Out` retains the original expression. Only layouts containing a supported 2D graphic use this path. A grid of scalar data can still be a [table](#tables); standalone formulas keep their usual typesetting.
+Open `tests/layouts.ipynb` for twelve saved examples. The figure is a single SVG with a plain-text alternative. `Out` retains the original expression. Only layouts containing a supported 2D graphic or graph use this path. A grid of scalar data can still be a [table](#tables); standalone formulas keep their usual typesetting.
 
 - Use a string separator with `Row`. `Grid` and `Column` accept simple `Alignment` (`Left`, `Center`, `Right`), numeric `Spacings` and `Frame` options. `Frame -> All` draws cell dividers. Sizes and spacing approximate desktop layout; set `ImageSize` on individual plots to control their proportions.
 - Use `Labeled` for short titles and captions on the four sides, `Framed` for margins and solid colors, or a supported right-hand legend. Short `Text`, strings, simple `Style` and selected numbers, powers and trigonometric expressions can sit next to plots. Formulas use **linear notation** inside the SVG, not a TeX engine.

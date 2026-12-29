@@ -301,5 +301,6 @@ End[];
 
 Scan[Get[FileNameJoin[{DirectoryName[$InputFileName], #}]] &,
     {"GraphicsArrows.wl", "GraphicsBands.wl", "GraphicsCharts.wl", "GraphicsCurves.wl",
-     "GraphicsDecorations.wl", "GraphicsDensity.wl", "GraphicsInsets.wl", "GraphicsLayout.wl",
-     "GraphicsLegends.wl", "GraphicsPanels.wl", "GraphicsRaster.wl", "GraphicsText.wl", "GraphicsTransforms.wl"}];
+     "GraphicsDecorations.wl", "GraphicsDensity.wl", "GraphicsGraphPlot.wl", "GraphicsGraphs.wl",
+     "GraphicsInsets.wl", "GraphicsLayout.wl", "GraphicsLegends.wl", "GraphicsNetwork.wl", "GraphicsPanels.wl",
+     "GraphicsRaster.wl", "GraphicsText.wl", "GraphicsTransforms.wl"}];

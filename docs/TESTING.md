@@ -14,6 +14,8 @@ Run these commands from the source root. Start with the offline checks. Before a
 
 `python3 -B tests/geometry.py` checks `tests/geometry.ipynb` offline with `nbformat` and Plotly. It validates the twelve saved 3D scenes, triangle indices, coordinates, colors, paths, markers and notebook round trip.
 
+`python3 -B tests/graphs.py` checks the saved [graphs and networks](OUTPUTS.md#graphs-and-networks) in `tests/graphs.ipynb` without starting a kernel.
+
 ## Protocol checks
 
 With an activated Engine, run `python3 -B tests/protocol.py --checkout` to test a temporary installation with `jupyter_client` (also `psutil` outside Linux). Omit `--checkout` to test the active kernelspec. The protocol suite covers editing, execution, history, errors, queue behavior, heartbeat during execution, interrupt and recovery; `--audit` adds sample replies. Run license-consuming suites sequentially.
@@ -49,6 +51,7 @@ python3 -B tests/tables.py --run               # isolated checkout, nbformat, si
 python3 -B tests/graphics.py --run             # isolated checkout, scientific plots and rejection cases
 python3 -B tests/layouts.py --run              # isolated checkout, composite SVG and pixel checks
 python3 -B tests/geometry.py --run             # isolated checkout, solids, paths, markers and color
+python3 -B tests/graphs.py --run               # graph previews and text fallback
 python3 -B tests/widgets.py --run --headless   # checkout under Bubblewrap, hide Player/Qt/display
 python3 -B tests/m10.py --run                  # isolated checkout only: three sliders and exact panels
 python3 -B tests/m10_e.py --run                # composites, integral, Dropdown; nbformat, Pandoc, ipywidgets
@@ -80,6 +83,8 @@ Open `tests/math-m17.ipynb` offline, then **Run All** in a fresh checkout kernel
 `tests/layouts.py --run` exercises [composite figures](OUTPUTS.md#combining-plots), including inset geometry, panel order, clipping, labels, unsupported children, aggregate limits, symbolic history, interruption and recovery. It uses `nbformat`, `jupyter_client`, Pillow and `rsvg-convert`. Only the separate native `GraphicsRow`, `GraphicsColumn` and `GraphicsGrid` probes allow Engine front-end warnings. For a client check, open `tests/layouts.ipynb` offline, then run all cells in a fresh checkout kernel. Compare the standing-wave nodes and the two views of the same field. Export without rerunning any cells.
 
 `tests/geometry.py --run` checks the [3D examples](OUTPUTS.md#interactive-3d-previews) in a fresh kernel, including winding, closure, cap orientation, indexed colors, fallback, held labels, budgets, symbolic history, silence, timeout and interrupt recovery. In a compatible viewer, compare the saved and recomputed scenes. Inspect the underside of the cylinder, turn the line and markers edge-on, rotate the two sheets and export the view before resetting it.
+
+For a client check, open `tests/graphs.ipynb` offline, then run all cells in a fresh checkout kernel. Compare edge directions, loops, parallel edges and weight labels rather than exact spacing. Unsupported graphs should give ordinary text, never a partial drawing.
 
 Checkout tests build temporary native binaries too. The Bubblewrap checkout tests bind a temporary installation read-only and select it via `JUPYTER_PATH`. The G1, animation and `m4.py` suites run with only loopback, no display and the Player and bundled Qt directories hidden. Together they use the two CLIs, Python, Pillow, `jupyter_client`, Plotly and `rsvg-convert`. The optional `--notebook` argument writes nine headless geometry examples to a **new** path; omit it to test without saving.
 
