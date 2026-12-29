@@ -29,6 +29,14 @@ paint[Hue[h_, s_, b_]] := With[{rgb = ColorConvert[Hue[unit[h], unit[s], unit[b]
     require[MatchQ[rgb, _RGBColor]]; paint[rgb]
 ];
 paint[Hue[h_, s_, b_, a_]] := Join[paint[Hue[h, s, b]], <|"opacity" -> unit[a]|>];
+(* The supplied Lab colour may lie outside sRGB. Clip only after conversion. *)
+labRGB[LABColor[l_, a_, b_]] := Module[{rgb},
+    rgb = ColorConvert[LABColor[unit[l], bounded[a, -1.5, 1.5], bounded[b, -1.5, 1.5]], "RGB"];
+    require[MatchQ[rgb, RGBColor[_?real, _?real, _?real]]];
+    Clip[List @@ rgb, {0, 1}]
+];
+paint[c : LABColor[_, _, _]] := paint[RGBColor @@ labRGB[c]];
+paint[LABColor[l_, a_, b_, alpha_]] := Append[paint[LABColor[l, a, b]], "opacity" -> unit[alpha]];
 paint[_] := reject[];
 
 (* Numeric relative sizes refer to the image width. Named sizes (including
@@ -42,7 +50,8 @@ form[spec_, keys_] := Module[{patch},
     require[Complement[Keys[patch], keys] === {}]; patch
 ];
 directive[s_, Directive[items___]] := Fold[directive, s, {items}];
-directive[s_, c : (_RGBColor | _GrayLevel | _Hue)] := Join[s, paint[c]];
+directive[s_, c : (_RGBColor | _GrayLevel | _Hue | _LABColor)] := Join[s, paint[c]];
+directive[s_, CapForm[None | "Butt"]] := s;
 directive[s_, Opacity[a_]] := Join[s, <|"opacity" -> unit[a]|>];
 directive[s_, Opacity[a_, c_]] := directive[Join[s, paint[c]], Opacity[a]];
 directive[s_, Thickness[w_]] := Join[s, <|"width" -> positive[relative[w, {0.5, 1, 2, 3}]]|>];
@@ -65,14 +74,14 @@ coordinates[pts_] := With[{xy = numeric[pts]},
     require[MatrixQ[xy, real] && Dimensions[xy] === {Length[xy], 2}]; xy
 ];
 collect[kind_, path_List, style_] := Module[{xy},
-    require[Length[path] >= Switch[kind, Polygon, 3, Point | Text, 1, Line | Arrow | Disk | Circle | Rectangle, 2]];
+    require[Length[path] >= Switch[kind, Polygon, 3, Point | Text, 1, Line | Arrow | Disk | Circle | Rectangle | Raster, 2]];
     vertexCount += Length[path];
     require[vertexCount <= 10000];
     xy = If[vertices === None, coordinates[path],
         require[VectorQ[path, IntegerQ] && Min[path] >= 1 && Max[path] <= Length[vertices]];
         vertices[[path]]
     ];
-    Sow[{kind, xy, style}, primitives]
+    Sow[If[transform === None, {kind, xy, style}, transformShape[kind, xy, style]], primitives]
 ];
 collect[___] := reject[];
 
@@ -108,23 +117,19 @@ walk[Rectangle[p_], style_] := walk[Rectangle[p, pair[p] + 1], style];
 walk[Rectangle[p_, q_], style_] := (
     require[vertices === None]; collect[Rectangle, {p, q}, style]; style
 );
-walk[Text[s_String, p_], style_] := (
-    require[vertices === None && s =!= ""];
-    collect[Text, {p}, Join[style, <|"text" -> labelText[s, 64]|>]]; style
-);
-walk[Arrow[path : {_, _}], style_] := (
-    require[vertices === None && style["dash"] === {}];
-    collect[Arrow, path, style]; style
+walk[(Text | Inset)[value_, p_], style_] := (
+    require[vertices === None];
+    collect[Text, {p}, styledLabel[value, style]]; style
 );
 walk[item_, style_] := directive[style, item];
 
 (* Generated plots repeat options. Like Wolfram option lookup, use the first
    rule, not the last. Never evaluate delayed metadata to obtain layout. *)
 option[opts_, key_, default_] := FirstCase[opts, HoldPattern[key -> v_] :> v, default];
-settings[g_] := Module[{opts = Flatten[Rest[List @@ g]]},
+settings[HoldComplete[Graphics[body_, rules___]]] := Module[{opts = Flatten[{rules}]},
     Do[require[MatchQ[rule,
         HoldPattern[(PlotRange | PlotRangeClipping | PlotRangePadding | ImagePadding | ImageSize | AspectRatio) -> _] |
-        HoldPattern[(Axes | AxesOrigin | Ticks | AxesLabel | PlotLabel) -> _] |
+        HoldPattern[(Axes | AxesOrigin | Ticks | AxesLabel | PlotLabel | Prolog | Epilog) -> _] |
         HoldPattern[(Background | Frame | FrameLabel | FrameTicks | GridLines | GridLinesStyle) -> _] |
         HoldPattern[DefaultBaseStyle -> {"PlotGraphics", "Graphics"}] |
         HoldPattern[DisplayFunction -> Identity] | HoldPattern[DisplayFunction :> Identity] |
@@ -133,7 +138,8 @@ settings[g_] := Module[{opts = Flatten[Rest[List @@ g]]},
         HoldPattern[CoordinatesToolOptions -> {"DisplayFunction" -> _Function, "CopiedValueFunction" -> _Function}] |
         HoldPattern[PlotInteractivity :> _]
     ]], {rule, opts}];
-    opts
+    If[MatchQ[HoldComplete[body], HoldComplete[_Raster]] && option[opts, Frame, False] === Automatic, PrependTo[opts, Frame -> True]];
+    axisOptions[opts]
 ];
 
 (* Axis pairs are {{left,right},{bottom,top}}. Range padding changes data
@@ -153,11 +159,13 @@ axis[range_, extent_, padding_] := Module[{limits, span},
     require[span > 10^-12];
     limits + {-1, 1} (rangePad[#, span] & /@ padding)
 ];
-bounds[opts_, shapes_] := Module[{range = option[opts, PlotRange, All], extents},
+bounds[opts_, shapes_] := Module[{range = option[opts, PlotRange, All], extents, pts},
     If[MemberQ[{All, Automatic}, range], range = {range, range}];
     require[ListQ[range] && Length[range] == 2];
     If[FreeQ[range, All | Automatic] && VectorQ[numeric[range], real], range = {All, range}];
-    extents = MinMax /@ Transpose[Join @@ shapes[[All, 2]]];
+    pts = Join @@ shapes[[All, 2]];
+
+    extents = If[pts === {}, {{0, 1}, {0, 1}}, MinMax /@ Transpose[pts]];
     MapThread[axis, {range, extents, sides[option[opts, PlotRangePadding, Automatic]]}]
 ];
 size[opts_] := Module[{spec = option[opts, ImageSize, Automatic]},
@@ -228,21 +236,11 @@ boxElement[kind_, xy_, s_] := Module[{x, y, w, h, perimeter, attrs},
         "<ellipse" <> attrs <> " rx=\"" <> number[Max[1, w/2]] <> "\" ry=\"" <> number[Max[1, h/2]]] <> "\"" <>
         If[kind === Circle, " fill=\"none\"" <> stroke[s, perimeter], solid[s, xy]] <> "/>"
 ];
-(* One filled outline avoids both external markers and double opacity where
-   the shaft meets the head. Construct it in screen space after projection. *)
-arrowElement[{a_, b_}, s_] := Module[{d = N[b - a], length, head, normal, neck, half},
-    length = Norm[d]; half = Max[1, 10 s["width"]]/2;
-    require[length > 6 half];
-    head = Min[length/2, Max[0.4 imageWidth, 6 half]];
-    normal = {-Last[d], First[d]}/length;
-    neck = b - head d/length;
-    "<polygon" <> fill[s] <> pointsAttr[{a + half normal, neck + half normal, neck + head normal/3,
-        b, neck - head normal/3, neck - half normal, a - half normal}]
-];
+
 element[{kind_, points_, s_}, project_] := Module[{xy = project /@ points, attrs},
     If[MemberQ[{Disk, Circle, Rectangle}, kind], Return[boxElement[kind, xy, s]]];
     If[kind === Arrow, Return[arrowElement[xy, s]]];
-    If[kind === Text, Return[caption[s["text"], xy[[1, 1]], xy[[1, 2]] + 40, "middle", 120, s]]];
+    If[kind === Text, Return[labelInk[s, xy[[1, 1]], xy[[1, 2]] + Lookup[s, "font", 120]/3, "middle"]]];
     If[kind === Point,
         attrs = " r=\"" <> number[Max[1, 5 s["diameter"]]] <> "\"" <> fill[s] <> "/>";
         Return[StringJoin[("<circle cx=\"" <> number[First[#]] <> "\" cy=\"" <> number[Last[#]] <> "\"" <> attrs) & /@ xy]]
@@ -253,42 +251,55 @@ element[{kind_, points_, s_}, project_] := Module[{xy = project /@ points, attrs
 viewport[body_, origin_, area_] := "<svg overflow=\"hidden\" x=\"" <> number[First[origin]] <> "\" y=\"" <> number[Last[origin]] <>
     "\" width=\"" <> number[First[area]] <> "\" height=\"" <> number[Last[area]] <> "\">" <> body <> "</svg>";
 
-svg[g_Graphics] := Catch[Block[{vertexCount = 0, dashCount = 0, vertices = None, imageWidth}, Module[
-    {opts, groups, shapes, limits, height, lo, span, origin, area, clip, project, body, axes, grid, background},
-    require[LeafCount[g] <= 100000 && Depth[g] <= 64];
+layer[{}] := {};
+layer[body_] := Flatten[Last[Reap[walk[body, initialStyle[imageWidth]], primitives]], 1];
+
+(* Projection is local to a panel. Work counters and the deadline belong
+   to the entire result, including all nested insets and repeated panels. *)
+svg[g : HoldComplete[Graphics[ink_, ___]]] := Block[{arcError = {0., 0.}, vertices = None, transform = None, imageWidth}, Module[
+    {opts, shapes, limits, height, lo, span, origin, area, clip, project, body, axes, grid, background},
+    require[++panelCount <= 16];
+    (* Check before extracting either settings or geometry: even constructing
+       a list or testing a coordinate can dispatch an operand's upvalues. *)
+    require[canCheckLabels && FreeQ[g, _Evaluate | _CompoundExpression |
+        (s_Symbol /; System`Private`HasUpEvaluationsQ[s] =!= False && !MatchQ[HoldComplete[s],
+            HoldComplete[Graphics | GraphicsGroup | GraphicsComplex | Polygon | Raster | Inset | Text |
+                GeometricTransformation | TransformationFunction | Rotate | Style | Tooltip | LightDarkSwitched |
+                Legended | Column | Grid | DirectedInfinity | NumericQ]]), Infinity, Heads -> True]];
     opts = settings[g];
     {imageWidth, height} = size[opts];
     background = canvas[option[opts, Background, Automatic]];
     clip = option[opts, PlotRangeClipping, False];
     require[BooleanQ[clip]];
-    groups = Last[Reap[walk[First[g], initialStyle[imageWidth]], primitives]];
-    require[Length[groups] == 1];
-    shapes = First[groups];
+    shapes = layer[ink];
+    require[Length[shapes] > 0];
     limits = bounds[opts, shapes];
+    (* Decorations share the budget and viewport but never set the data range. *)
+    shapes = Join[layer[option[opts, Prolog, {}]], shapes, layer[option[opts, Epilog, {}]]];
     lo = limits[[All, 1]];
     span = limits[[All, 2]] - lo;
     axes = axisSpec[opts, limits];
     {height, origin, area} = layout[opts, height, span, axes["padding"]];
+    drawRatio = Max[drawRatio, Max[arcError area/span]/5, Max[imageWidth, height]/20480];
+    require[drawRatio <= 1];
     project[v_] := Module[{u = (v - lo)/span},
         require[VectorQ[u, real] && Max[Abs[u]] < 1000];
         Round[If[clip, {0, 0}, origin] + {First[u], 1 - Last[u]} area]
     ];
     grid = gridLines[opts, limits, area];
-    body = StringJoin[element[#, project] & /@ shapes];
+    body = Block[{viewArea = area, viewStart = If[clip, {0, 0}, origin], viewSpan = span},
+        StringJoin[element[#, project] & /@ shapes]];
     (* Always clip grid ink to the plot. A nested viewport preserves stroke
        widths, partial markers and dash phase without IDs or URLs. *)
     body = If[clip, viewport[grid <> body, origin, area],
         If[grid === "", "", viewport[grid, origin, area]] <> body];
     body = body <> decorations[axes, origin, area, lo, span];
-    require[StringQ[body] && StringLength[body] <= 2^20 && Length[ToCharacterCode[body, "UTF8"]] <= 2^20];
-    {{imageWidth, height}, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" <> number[imageWidth] <> "\" height=\"" <>
-        number[height] <> "\" viewBox=\"0 0 " <> number[10 imageWidth] <> " " <> number[10 height] <> "\">" <>
-        background <> body <> "</svg>"}
-]], unsupported];
-
-svgFrame[g : Graphics[_, ___]] := Block[{$AllowInternet = False},
-    Quiet[TimeConstrained[svg[g], 2, $Failed]]
-];
-svgFrame[_] := $Failed;
+    layoutBox[{imageWidth, height}, background <> body]
+]];
 
 End[];
+
+Scan[Get[FileNameJoin[{DirectoryName[$InputFileName], #}]] &,
+    {"GraphicsArrows.wl", "GraphicsBands.wl", "GraphicsCharts.wl", "GraphicsCurves.wl",
+     "GraphicsDecorations.wl", "GraphicsDensity.wl", "GraphicsInsets.wl", "GraphicsLayout.wl",
+     "GraphicsLegends.wl", "GraphicsPanels.wl", "GraphicsRaster.wl", "GraphicsText.wl", "GraphicsTransforms.wl"}];

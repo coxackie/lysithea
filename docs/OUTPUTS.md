@@ -1,9 +1,9 @@
-# Mathematics, plots and controls in Lysithea
+# Mathematics, tables, plots and controls in Lysithea
 
 [Lysithea](../README.md) · [User guide](GUIDE.md) · [Compatibility](GUIDE.md#compatibility-and-limitations)
 
-- [Mathematics](#automatic-mathematics) · [Live controls](#interactive-mathematics) · [Animations](#animations)
-- [2D plots](#automatic-2d-plots) · [3D previews](#interactive-3d-previews)
+- [Mathematics](#automatic-mathematics) · [Tables](#tables) · [Live controls](#interactive-mathematics) · [Animations](#animations)
+- [2D plots](#automatic-2d-plots) · [Layouts](#combining-plots) · [3D previews](#interactive-3d-previews)
 
 The kernel produces standard Jupyter output. What you see depends on the client. Try [The slope of a Gaussian](gaussian.ipynb) for an equation and a plot. Paths beginning with `tests/` refer to examples in the source tree.
 
@@ -28,6 +28,25 @@ Piecewise[{{0, x < 0}, {x, x <= 1}}, 1]
 - Integers, ordinary reals, strings, flat vectors, ragged lists and unsupported forms keep ordinary output. A client may also fall back to plain text if it cannot render a particular formula. `TeXForm[42]` explicitly requests LaTeX even for an integer. It uses the Engine's own formatter, which can produce commands outside a client's subset. Do not use a string containing TeX to request typesetting.
 - Automatic conversion walks held subexpressions and does not use general `TraditionalForm` or `MakeBoxes` formatting rules. It leaves inactive operands unevaluated. The ordinary plain representation still follows the session's output settings. This is not a sandbox for executing untrusted notebook code.
 - The automatic pass has a one-second budget and checks the held expression (up to 512 leaves, depth 24, 64 KiB) and complete LaTeX (4 KiB including delimiters). Matrices are at most 10 × 10; systems and piecewise conditions have at most 12 rows each, excluding the default case. Unsupported or oversized parts cause the **whole** value to fall back rather than silently dropping terms. Graphics, animations and live controls retain their own formats.
+
+## Tables
+
+Try these in separate cells, or open `tests/tables.ipynb` in the source checkout and **Run All** in a fresh kernel:
+
+```wl
+stock = {<|"item" -> "tea", "count" -> 12|>, <|"item" -> "jam", "count" -> 4|>}
+Dataset[stock]
+Grid[{{"tea", 12}, {"jam", 4}}, Frame -> All]
+TableForm[Table[{t, Sin[t], Cos[t]}, {t, 0., 1., 0.25}], TableHeadings -> {None, {"t", "sin(t)", "cos(t)"}}]
+```
+
+The kernel sends **one result**. Clients that understand `application/vnd.dataresource+json` can show a table. `text/plain` gives the dimensions, column names and every row. Strings are quoted and tabs and line breaks inside them are escaped. `Null`, `"Null"` and `""` are different. This is a display, not a spreadsheet export. Assignments and `%` keep the original Wolfram value; Jupyter history uses the displayed plain text.
+
+- A flat association is one row. A list of associations needs the same nonblank string keys in the same order. A default `Dataset` can contain either, or a rectangular list of rows. The kernel inspects the evaluated result, including results of queries, without running the query again.
+- `Grid` and `TableForm` take rectangular lists of rows. **The first row stays data.** Unnamed columns get `Column 1`, `Column 2`, etc. Supply distinct column names with `TableHeadings -> {None, {…}}` as above. `Frame -> All` and `Alignment -> Left` on a grid are accepted as decoration, not reproduced as styling. Bare lists of lists and `MatrixForm` never become Data Resources.
+- Cells support ordinary Unicode strings, booleans, `Null`, exact integers from −9,007,199,254,740,991 to 9,007,199,254,740,991 and machine reals that round-trip through the JSON encoder unchanged. Mixed and all-null columns use `any`. No conversion of symbols, `Missing`, fractions, higher-precision numbers, nested cells or delayed rules to strings or nulls. Use machine inputs like `0.` in the wave example if you want numerical values rather than exact expressions.
+- Automatic tables use the default output format and width without a custom `$PrePrint`. Unsupported ordinary results such as symbolic associations keep their normal formatting. Unsupported datasets (including nondefault display metadata) get a short notice rather than exposing internal structures. Dataset recognition depends on the evaluated representation in Engine 15. To request a Wolfram representation explicitly, try `InputForm[stock]`.
+- A table must fit in full: 1–128 rows, 1–32 columns, at most 2,048 cells. Names are at most 128 UTF-8 bytes and string cells at most 4 KiB. The formatter also checks held size and depth, plain text (32 KiB) and compact bundle (256 KiB), with a one-second, 64 MiB conversion budget per result. Over-limit tables get a notice, never a partial table. These limits do not constrain your computation or symbolic history.
 
 ## Interactive mathematics
 
@@ -203,9 +222,55 @@ Plot[Sin[x], {x, -Pi, Pi}, Frame -> True, Axes -> False,
   FrameLabel -> {x, "sin(x)"}, GridLines -> Automatic, ImageSize -> 420]
 ```
 
-- **SVG** works directly for common `Plot`, `ListPlot`, `ListLinePlot`, some parametric and filled plots, and simple `Graphics`. No converter is needed for static SVG. Use a client that displays `image/svg+xml`.
-- Supported shapes include lines, points, polygons, indexed geometry, disks, circles, ellipses, rectangles, straight solid arrows and short literal text. Try `Graphics[{Blue, Disk[]}, Background -> LightYellow]`. Linear axes, numeric ticks, clipping, full frames, plain titles and labels, and automatic or explicit grid lines are supported. Layout and typography are approximate. See `tests/svg-m6.ipynb` in the source tree.
-- **Text** is always available. An unsupported primitive or option (for example an arc, a partial frame, styled title or custom tick function) rejects the whole preview. Conversion is bounded to two seconds, 10,000 drawn coordinates and 32–2,048 pixels per side. Plain lists of graphics are not rendered individually. An existing `Image` still gets a native PNG.
+Open `tests/graphics.ipynb` in the source tree for 16 saved examples. Try these in separate cells:
+
+```wl
+Plot[{Sin[x], Cos[x]}, {x, 0, 2 Pi}, PlotLegends -> {"sine", "cosine"}]
+
+ContourPlot[x^2 + 2 y^2, {x, -2, 2}, {y, -2, 2}]
+
+DensityPlot[Sin[x] Cos[y], {x, -3, 3}, {y, -3, 3},
+  PlotPoints -> 17, MaxRecursion -> 0, PlotLegends -> Automatic]
+
+BarChart[{3, -2, 5, 1}, ChartLabels -> {"A", "B", "C", "D"}]
+```
+
+Lysithea converts **the geometry already computed by the Engine** to `image/svg+xml`. It does not rerun your function or start Player. No external converter is needed for static plots. Different options, data or Engine versions can produce different geometry for the same plotting command.
+
+- **Plots and fields:** common `Plot`, `ListPlot`, `ListLinePlot`, parametric and filled plots, contour bands, regions, arrays, matrices, vector fields and streamlines. A complete rectangular density mesh with supported opaque vertex colors uses an embedded PNG interpolated in display RGB, with vector axes and labels. The client must support embedded images in SVG.
+- **Statistics:** common histograms, bars, box plots, error bars and selected distribution and quantile plots. Hover and click behaviors are not reproduced. Engine 15 itself can report a missing front end while evaluating e.g. `MatrixPlot` or `DistributionChart`, even when it returns usable geometry.
+- **Drawing:** lines, points, polygons, disks, circles, ellipses, arcs, sectors, rectangles, solid arrows, quadratic and cubic Bézier curves, open uniform quadratic and cubic B-splines, small numeric rasters and selected affine transformations. Give `Rotate` and `Scale` an explicit pivot. For pie sectors use `Disk[center, radius, {start, end}]` in `Graphics`; the dynamic form of `PieChart` is not supported.
+- **Labels and scales:** short literal text and `Inset`, selected colors, font sizes, bold and italic, linear and logarithmic axes, numeric and scientific ticks, full frames, grids, clipping, `Prolog` and `Epilog`. Simple right-hand line and swatch legends and selected color bars are supported. Layout, font metrics, colors and tick placement are approximate.
+
+**Text remains available.** An unsupported visible component, such as a rotated inset, partial frame, custom tick generator or unsupported color mapping, rejects the entire preview. Plain lists of graphics are not rendered individually. An existing `Image` still gets a native PNG.
+
+Conversion is limited to two seconds, 10,000 drawn coordinates, 32–2,048 pixels per side and a 1 MiB SVG body. `Raster` accepts up to 4,096 cells per array. Density images share a 262,144-pixel budget. If a large field falls back, try fewer `PlotPoints`, lower `MaxRecursion` or a smaller `ImageSize`; these are explicit changes to your input, not automatic retries.
+
+## Combining plots
+
+Use `Row`, `Column` or a rectangular `Grid` to return one static figure. For example:
+
+```wl
+Row[{Plot[Sin[x], {x, 0, 2 Pi}], Plot[Cos[x], {x, 0, 2 Pi}]}]
+```
+
+```wl
+Column[{
+  D[Sin[3 x], x],
+  Integrate[Sin[3 x], x],
+  Framed[Plot[Sin[3 x], {x, 0, 2 Pi}]]
+}, Alignment -> Center]
+```
+
+Open `tests/layouts.ipynb` for twelve saved examples. The figure is a single SVG with a plain-text alternative. `Out` retains the original expression. Only layouts containing a supported 2D graphic use this path. A grid of scalar data can still be a [table](#tables); standalone formulas keep their usual typesetting.
+
+- Use a string separator with `Row`. `Grid` and `Column` accept simple `Alignment` (`Left`, `Center`, `Right`), numeric `Spacings` and `Frame` options. `Frame -> All` draws cell dividers. Sizes and spacing approximate desktop layout; set `ImageSize` on individual plots to control their proportions.
+- Use `Labeled` for short titles and captions on the four sides, `Framed` for margins and solid colors, or a supported right-hand legend. Short `Text`, strings, simple `Style` and selected numbers, powers and trigonometric expressions can sit next to plots. Formulas use **linear notation** inside the SVG, not a TeX engine.
+- `Inset[plot, {x,y}]` centers a supported graphic at a data position at its natural size. For a detail on top of a plot, try `Epilog -> Inset[detail, Scaled[{0.75,0.75}], Center, Scaled[0.3]]`. The center is measured from the lower left and the width is 30% of the plotting area. A numeric width uses data units.
+
+**Without a front end**, Engine 15 can issue messages and leave sizing calculations unresolved when evaluating `GraphicsRow`, `GraphicsColumn` or `GraphicsGrid`. Lysithea can lay out some intact matrices of evaluated plots, but cannot recover arbitrary dividers or positioning. Prefer the ordinary forms above to avoid those messages.
+
+The entire layout shares the 2D conversion limits, including repeated plots. Allow at most 16 graphics, 32 cells per grid, 64 layout nodes, eight levels and 96 characters per caption. The renderer checks up to 100,000 leaves, depth 64 and 128 MiB of temporary working memory. Unsupported children, including live controls, animations or 3D scenes, and over-limit layouts fall back as a whole rather than silently losing a panel.
 
 ## Interactive 3D previews
 
@@ -225,11 +290,26 @@ ParametricPlot3D[
 
 In Iocaste with OpenGL, drag to rotate, Shift+drag to pan and scroll to zoom. **Reset** restores the initial view. Right-click the plot and select **Export as PNG…** to save the current view separately. Try `tests/scenes-m6.ipynb` for four saved interactive examples or `tests/scenes-3d.ipynb` for historical outputs that also contain PNGs. No setup cell, Plotly installation, JavaScript or kernel connection is required for viewing or exporting a saved scene in Iocaste.
 
-Lysithea converts the **evaluated** `Graphics3D` to a Plotly `mesh3d` with optional `scatter3d` lines for the mesh and boundary. It does not rerun the plot, resample the function or change `Mesh` options. Assignments and `%` still give `Graphics3D`. The same MIME bundle goes to every client:
+Open `tests/geometry.ipynb` for twelve saved examples, or try these individually:
 
-- **Interactive geometry and presentation** for supported opaque, uniformly colored polygons, including indexed `GraphicsComplex` faces and simple solid lines. The viewer controls interaction, not the kernel.
-- **No automatic static PNG.** A viewer without a compatible 3D renderer may show only text, including Ersa 0.2.0 for multi-trace figures. Existing notebooks keep their saved alternatives until the output is replaced, for example by re-execution.
-- **Plain text** always. Symbolic primitives such as `Graphics3D[Sphere[]]`, mixed unsupported primitives, transparency, per-vertex colors, clipped geometry and unsupported styles or options fall back as a whole, not as incomplete meshes.
+```wl
+Graphics3D[{Red, Sphere[], Blue, Cuboid[{2, 0, 0}]}]
+```
+
+```wl
+ParametricPlot3D[{Cos[t], Sin[t], t/3}, {t, 0, 4 Pi}]
+```
+
+```wl
+Plot3D[Sin[x y], {x, -2, 2}, {y, -2, 2}, ColorFunction -> "Rainbow", Mesh -> None]
+```
+
+Lysithea converts the **evaluated** `Graphics3D` to standard Plotly `mesh3d` faces and/or `scatter3d` paths and markers. It does not rerun the plot, resample the function or change `Mesh` options. Assignments and `%` still give `Graphics3D`.
+
+- **Solids:** use numeric `Sphere`, `Cuboid`, `Cylinder`, `Cone`, two-point `Arrow`, open constant-radius `Tube`, `Tetrahedron` with four explicit vertices, or `Polyhedron` with consistently oriented, closed indexed faces. Curved solids are approximated with triangles. Tubes have flat ends and mitered bends. For a region, try `Show[BoundaryDiscretizeRegion[Cuboid[]]]` explicitly; the converter does not inspect opaque region internals.
+- **Paths and points:** use `Line` and `Point` alone, in a `GraphicsComplex` or alongside solids. `AbsolutePointSize` sets the marker diameter in pixels; relative `PointSize` uses a 360-pixel reference. Use `Sphere` instead for a size that changes with zoom.
+- **Color:** opaque polygons can have different colors. A single `GraphicsComplex` can supply `VertexColors` for the whole mesh. Use `VertexColors -> None` on its lines to draw them in one color. Two surfaces in one `Plot3D` can retain distinct colors.
+- **Fallback:** every client receives plain text. Transparency, clipped geometry, unsupported children, styles or options reject the whole preview. There is no automatic static PNG; a viewer without a compatible renderer may show only text. Saved alternatives remain until the output is replaced.
 
 For example, try a custom view with the axes independent of the frame:
 
@@ -246,4 +326,4 @@ This is a preview. Automatic tick positions, numeric text, camera distance, ligh
 
 Lysithea processes common indexed faces in batches using Wolfram's built-in virtual machine. It caches only the conversion code, not previous plots. Uncertain or concave faces still go through the general triangulator. This speeds up producing an interactive figure, not sampling the function or rotating an existing output.
 
-Conversion is limited to five seconds, 20,000 vertices, 40,000 triangles, 120,000 input references, 3–16 corners per face, 1,024 line paths, 32 line traces and 65,536 line samples including gaps. An unsupported or oversized scene gets text instead. Standalone 3D preview navigation needs no widget runtime.
+The whole scene shares a five-second conversion deadline and a 128 MiB working-memory limit. Allow up to 250,000 input leaves, depth 48, 20,000 vertices, 40,000 triangles, 120,000 references, 3–16 corners per face, 1,024 paths or point sets, 32 scatter traces and 65,536 scatter samples including gaps. An unsupported or oversized scene gets text instead. Standalone 3D preview navigation needs no widget runtime.

@@ -7,7 +7,7 @@ in a local Wolfram Engine. The kernel needs no Python runtime or Jupyter server.
 *Lysithea is an independent fork, not affiliated with or endorsed by Wolfram
 Research. You supply and activate Wolfram Engine separately.*
 
-**[Install for your user](#build-from-source)** · [User guide](docs/GUIDE.md) · [Math and plots](docs/OUTPUTS.md)
+**[Install for your user](#build-from-source)** · [User guide](docs/GUIDE.md) · [Math, tables and plots](docs/OUTPUTS.md)
 
 ![Lysithea results in Iocaste: a typeset derivative and a plot of a blue Gaussian curve with its slope in orange.](docs/gaussian.webp)
 

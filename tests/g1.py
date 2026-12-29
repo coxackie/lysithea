@@ -19,9 +19,7 @@ CLIP = ('Graphics[{{Red, AbsoluteThickness[6], AbsoluteDashing[{12,8}], Line[{{-
         '{Orange, AbsoluteThickness[8], Line[{{2,10},{4,10}}]}, '
         '{Green, AbsoluteThickness[4], Line[{{-5,3},{15,7}}]}}, ' + BOX + ', PlotRangeClipping->')
 FALLBACK = {
-    'scaled ticks': 'LogPlot[x,{x,1,10}]',
-    'mixed': 'Graphics[{Line[{{0,0},{1,1}}], Text[Style["<script/>",Red],{0,0}]}]',
-    'sector': 'Graphics[Disk[{0,0},1,{0,Pi}]]',
+    'reversed sector': 'Graphics[Disk[{0,0},1,{Pi,0}]]',
     'bad radius': 'Graphics[{Point[{0,0}],Circle[{1,1},{2,-1}]}]',
     'zero radius': 'Graphics[Disk[{0,0},0]]',
     'bad center': 'Graphics[Circle[{1,2,3}]]',
@@ -32,27 +30,28 @@ FALLBACK = {
     'long text': 'Graphics[Text[StringRepeat["X",65],{0,0}]]',
     'control text': 'Graphics[{Disk[],Text[FromCharacterCode[1],{0,0}]}]',
     'text offset': 'Graphics[Text["x",{1,1},{0,-1}]]',
-    'bent arrow': 'Graphics[Arrow[{{0,0},{1,1},{2,1}}]]',
-    'custom head': 'Graphics[{Arrowheads[.1],Arrow[{{0,0},{1,1}}]}]',
+    'oversized font': 'Graphics[{Line[{{0,0},{1,1}}],Text[Style["x",Red,49],{0,0}]}]',
+    'unsupported inset': 'Graphics[{Disk[],Inset[Graphics[Circle[]],{0,0},Center,1,{0,1}]}]',
+    'arrow reversal': 'Graphics[Arrow[{{0,0},{2,0},{1,0}}]]',
+    'custom head': 'Graphics[{Arrowheads[{{.1,1,Graphics[Disk[]]}}],Arrow[{{0,0},{1,1}}]}]',
     'short arrow': 'Graphics[{Disk[],Arrow[{{1,1},{1,1}}]}]',
     'dashed arrow': 'Graphics[{Dashed,Arrow[{{0,0},{1,1}}]}]',
     'bad span': 'Graphics[Point[{1,2}], PlotRange->{{1,1},{0,2}}]',
     'limit': 'Graphics[Line[Table[{k,k},{k,0,10000}]]]',
-    '3d': 'Graphics3D[Sphere[]]',
+    '3d': 'Graphics3D[{Opacity[.5],Sphere[]}]',
     'partial frame': 'Graphics[Point[{1,2}],Frame->{{True,False},{True,False}}]',
-    'scaled frame': 'LogPlot[x,{x,1,10},Frame->True,Axes->False]',
-    'styled frame': 'Plot[x,{x,0,1},Frame->True,FrameLabel->{"x",Style["y",Red]}]',
-    'unsupported frame ticks': 'Graphics[Disk[],Frame->True,FrameTicks->{{{1,2},None},{None,None}}]',
-    'styled title': 'Plot[x,{x,0,1},PlotLabel->Style["title",Red]]',
+    'bad frame length': 'Graphics[Disk[],Frame->True,FrameTicks->{{{{0,"bad",{.06,0}}},None},{None,None}}]',
+    'conflicting ticks': 'Graphics[Disk[],Frame->True,FrameTicks->None,Axes->True,Ticks->{{0},None}]',
     'long title': 'Graphics[Point[{0,0}], PlotLabel->StringRepeat["A",100]]',
     'control char': 'Graphics[Point[{0,0}], PlotLabel->FromCharacterCode[1]]',
-    'custom ticks': 'Graphics[Point[{0,0}], Axes->True, Ticks->{tickFunction,Automatic}]',
+
     'invalid ticks': 'Graphics[Point[{0,0}], Axes->True, Ticks->{{{1,"one",.1}},None}]',
     'bad grid': 'Graphics[Point[{1,2}],GridLines->{{1,Indeterminate},None}]',
     'bad grid style': 'Graphics[Disk[],GridLines->Automatic,GridLinesStyle->PointSize[.1]]',
     'bad outside grid': 'Graphics[Disk[],GridLines->{{{10,unknownStyle}},None}]',
     'grid limit': 'Graphics[Disk[],GridLines->{Range[65],None}]',
-    'extra layer': 'Graphics[Point[{1,2}], Epilog->{Point[{0,0}]}]',
+    'bad epilog': 'Graphics[Disk[],Epilog->{Dashed,Arrow[{{0,0},{1,1}}]}]',
+    'bad prolog': 'Graphics[Disk[],Prolog->{Text["x",{1,1},{0,-1}]}]',
     'bad clip': 'Graphics[Point[{1,2}], PlotRangeClipping->1]',
     'bad pad': 'Graphics[Point[{1,2}], PlotRangePadding->Scaled[-.1]]',
     'bad margin': 'Graphics[Point[{1,2}], ImagePadding->100, ImageSize->200]',
@@ -72,7 +71,7 @@ FALLBACK = {
     'bad directive': 'Graphics[{Directive[Red,Point[{1,2}]], Point[{0,0}]}]',
     'bad style': 'Graphics[{Point[{0,0}],Style[Point[{1,1}],"<script/>"]}]',
     'vertex colors': 'Graphics[Polygon[{{0,0},{1,0},{0,1}},VertexColors->{Red,Green,Blue}]]',
-    'outside unsupported': ('Graphics[{Point[{1,2}], Circle[{20,20},1,{0,Pi}]}, ' + BOX
+    'outside unsupported': ('Graphics[{Point[{1,2}], Circle[{20,20},1,{0,3 Pi}]}, ' + BOX
                             + ',PlotRangeClipping->True]'),
     'ellipse dash limit': ('Graphics[{AbsoluteDashing[{.1,.1}],Circle[{0,0},500]}, '
                            + BOX + ',PlotRangeClipping->True]'),
@@ -94,6 +93,13 @@ CELLS = {
     'origin': 'Graphics[{Red,Point[{1,1}]},Axes->True,AxesOrigin->{2,3},Ticks->None,' + BOX + ']',
     'single axis': 'Graphics[Point[{1,1}],Axes->{False,True},Ticks->None,' + BOX + ']',
     'ticks': 'Plot[Sin[x],{x,0,2 Pi},Ticks->{{0,{Pi,"π"},2 Pi},None}]',
+    'tick length': ('Graphics[Point[{1,1}],Axes->True,AxesOrigin->{0,5},'
+                    'Ticks->{{{5,"mid",{.03,.01},Red}},None},' + BOX + ']'),
+    'scientific ticks': 'ListLinePlot[{0,3.*^-7},Ticks->{None,{1.*^-7,{2.*^-7,ScientificForm[2.*^-7]}}}]',
+    'scaled ticks': 'LogPlot[x,{x,1,10}]',
+    'log x': 'LogLinearPlot[Log[10,x],{x,1/100,100},PlotPoints->17,MaxRecursion->0]',
+    'styled title': ('Plot[x,{x,0,1},PlotLabel->Style["A < B & C",Blue,Bold,18],'
+                     'AxesLabel->{Style["x",Red,Italic],"y"}]'),
     'injection': 'Plot[x,{x,0,1},AxesLabel->{"<x>","y"},PlotLabel->"</text><script>x</script>&"]',
     'two': 'Plot[{Sin[x], Cos[x]}, {x,0,2 Pi}, Axes->False, PlotStyle->{Red,Blue}]',
     'list': 'ListLinePlot[{{0,1},{1,2},{2,-1}}, Axes->False]',
@@ -123,8 +129,10 @@ CELLS = {
     'dots': 'Graphics[{Thick,Dotted,Line[{{-1,0},{1,0}}]},PlotRange->{-1,1},' + SQUARE + ']',
     'clipped': CLIP + 'True]',
     'unclipped': CLIP + 'False]',
-    'outside': ('Graphics[{Line[{{-1,2},{-1,4}}],Point[{11,4}],Polygon[{{2,11},{4,11},{4,12}}]}, '
-                + BOX + ',PlotRangeClipping->True]'),
+    'outside': ('Graphics[{Line[{{-1,2},{-1,4}}],Point[{11,4}],Polygon[{{2,11},{4,11},{4,12}}],'
+                'Circle[{20,20},1,{0,Pi}]},' + BOX + ',PlotRangeClipping->True]'),
+    'prolog epilog': ('Graphics[{Blue,Rectangle[{2,2},{8,8}]},Prolog->{Green,Rectangle[{-2,4},{12,6}]},'
+                      'Epilog->{Red,AbsoluteThickness[4],Line[{{5,-2},{5,12}}]},' + BOX + ',PlotRangeClipping->True]'),
     'equal units': ('Graphics[Line[{{0,0},{4,2}}],ImageSize->200,ImagePadding->20, '
                     'PlotRange->{All,Automatic}]'),
     'padded': ('Graphics[{AbsolutePointSize[8],Point[{{0,0},{4,5},{-1,5},{11,5}}]}, '
@@ -145,6 +153,14 @@ CELLS = {
                 'AspectRatio->Full,Background->GrayLevel[0,1/2]]'),
     'shape clip': ('Graphics[{{Red,Disk[{0,7},2]},{Blue,Rectangle[{8,4},{12,6}]},'
                    '{Green,AbsoluteThickness[6],Circle[{6,0}]}},' + BOX + ',PlotRangeClipping->True]'),
+    'arc sector': ('Graphics[{{Blue,AbsoluteThickness[4],Circle[{3,5},{2,3},{-Pi/2,Pi/2}]},'
+                   '{FaceForm[{Red,Opacity[1/2]}],EdgeForm[Directive[Green,AbsoluteThickness[4]]],'
+                   'Disk[{7,5},2,{0,Pi/2}]}},' + BOX + ']'),
+    'bent arrow': ('Graphics[{Red,Opacity[1/2],AbsoluteThickness[4],Arrow[{{1,2},{5,2},{5,8},{9,8}}]},'
+                   + BOX + ']'),
+    'styled text': ('Graphics[{Blue,Line[{{1,5},{9,5}}],Text[Style["<script/> &",Red,Bold,18],{5,8}],'
+                    'Inset[Style["Center",Green,Italic,16],{5,4}],Inset["Plain",{5,2}]},'
+                    + BOX + ',PlotRangeClipping->True]'),
     'text arrow': ('Graphics[{{Blue,Opacity[1/2],Text["</text><script>&",{5,6}],Text["ABC",{0,8}]},'
                    '{Red,AbsoluteThickness[2],Arrow[{{1,2},{9,2}}]}},' + BOX
                    + ',Background->None,PlotRangeClipping->True]'),
@@ -162,11 +178,18 @@ CELLS = {
                     'GridLinesStyle->Directive[Red,Dashed]]'),
     'list frame': ('ListPlot[{1,2,3},Frame->True,Axes->False,FrameTicks->{{Automatic,None},{Automatic,None}},'
                    'FrameLabel->{"a","b"},GridLines->{{1,2},{1}},GridLinesStyle->{Red,Blue}]'),
+    'frame ticks': ('Graphics[Line[{{0,0},{4,2}}],Frame->True,'
+                    'FrameTicks->{{{0,1,2},None},{{{1,"one"},{3,"three"}},None}}]'),
+    'scaled frame': ('LogPlot[10^x,{x,-2,2},PlotPoints->17,MaxRecursion->0,'
+                     'Frame->True,Axes->False,GridLines->Automatic]'),
+    'styled frame': 'Plot[x,{x,0,1},Frame->True,FrameLabel->{"x",Style["y",Red]}]',
     **FALLBACK,
     'numeric callback': ('g1Probe = 0; Module[{s}, N[s] := (g1Probe++; 0.); Graphics[Point[{s,1}]]]'),
     'radius callback': 'Module[{s}, N[s] := (g1Probe++; 1.); Graphics[Disk[{0,0},s]]]',
     'grid callback': 'g1Func[___]:=(g1Probe++;{}); Graphics[Disk[],GridLines->{g1Func,None}]',
+    'tick callback': 'Graphics[Point[{0,0}],Axes->True,Ticks->{g1Func,Automatic}]',
     'frame callback': 'Graphics[Disk[],Frame->True,FrameTicks->g1Func]',
+    'held style': 'Graphics[Disk[],PlotLabel->HoldForm[Style["title",g1Func[1]]]]',
     'held label': 'Graphics[Disk[],Frame->True,FrameLabel->HoldForm[g1Func[1]]]',
     'callback history': '{g1Probe, Head[%]}',
     'timeout': ('Block[{WolframLanguageForJupyter`Graphics`svg}, '
@@ -194,7 +217,8 @@ ATTRS = {
 }
 
 
-def render(results, name, *, empty=False, canvas='#fff', opacity=None, literal=False):
+def render(results, name, *, empty=False, canvas='#fff', opacity=None, literal=False, styles=None):
+    styles = dict(styles or {})
     data = results[name]
     assert set(data) == {SVG, 'text/plain'} and data['text/plain'] == '-Graphics-', name
     source = data[SVG].encode()
@@ -223,22 +247,22 @@ def render(results, name, *, empty=False, canvas='#fff', opacity=None, literal=F
             assert not len(node) and node.text
             keys = {'x', 'y', 'font-size', 'font-family', 'fill', 'text-anchor'}
             x, y = int(node.attrib['x']), int(node.attrib['y'])
-            if literal:
-                assert node in viewport and node.get('fill') == '#0000ff' and node.get('fill-opacity') == '0.500'
-                keys.add('fill-opacity')
-            else:
-                assert node in root and node.get('fill') == '#343434'
-                if 'transform' in node.attrib:
-                    assert node.get('transform') == f'rotate(-90 {x} {y})'
-                    keys.add('transform')
-            assert set(node.keys()) == keys
+            assert node in (viewport if literal else root)
+            if not literal and 'transform' in node.attrib:
+                assert node.get('transform') == f'rotate(-90 {x} {y})'
+                keys.add('transform')
+            style = styles.pop(node.text, {'fill': '#343434'})
+            assert set(node.keys()) == keys | style.keys(), (name, node.attrib)
+            assert all(node.get(k) == v for k, v in style.items()), (name, node.attrib)
             assert node.get('text-anchor') in {'start', 'middle', 'end'}
-            assert node.get('font-family') == 'sans-serif' and node.get('font-size') in {'110', '120', '140'}
+            assert node.get('font-family') == 'sans-serif'
+            assert 'font-size' in style or node.get('font-size') in {'110', '120', '140'}
             assert 0 <= x <= size[0] * 10 and 0 <= y <= size[1] * 10
             continue
         assert node.tag in ATTRS and not len(node) and not node.text and set(node.keys()) <= ATTRS[node.tag]
         for key, value in node.items():
             assert re.fullmatch(r'#[0-9a-f]{6}|none|round|[0-9., -]+', value), (name, key, value)
+    assert not styles, (name, 'missing styled labels', styles)
     # Inspect coverage independently of the default canvas, but rasterize custom backgrounds.
     if canvas == '#fff':
         source = source.replace(background, b'')
@@ -339,7 +363,28 @@ def check_shapes(results):
     assert pixels.getpixel((20, 68)) == RED and pixels.getpixel((179, 100)) == BLUE
     assert pixels.getpixel((100, 179)) == GREEN
     assert not any(coverage(pixels, p) for p in [(19, 68), (180, 100), (100, 180)])
-    nodes, pixels = render(results, 'text arrow', canvas='none', literal=True)
+    nodes, pixels = render(results, 'arc sector')
+    assert [n.tag for n in nodes] == [NS + 'polyline', NS + 'polygon']
+    assert pixels.getpixel((100, 100)) == BLUE and not coverage(pixels, (36, 100))
+    assert not coverage(pixels, (68, 100)), 'closed arc'
+    assert pixels.getpixel((142, 90)) == HALF_RED and not coverage(pixels, (148, 116))
+    assert pixels.getpixel((132, 84)) == pixels.getpixel((148, 100)) == GREEN
+    nodes, pixels = render(results, 'bent arrow')
+    assert len(nodes) == 1 and nodes[0].tag == NS + 'polygon' and '1640,520' in nodes[0].attrib['points'].split()
+    assert all(pixels.getpixel(p) == HALF_RED for p in [(68, 148), (100, 148), (100, 100), (100, 52), (132, 52)])
+    assert not coverage(pixels, (68, 124)) and coverage(pixels, (153, 55)), 'missing bend or arrowhead'
+    nodes, pixels = render(results, 'styled text', literal=True, styles={
+        '<script/> &': {'fill': '#ff0000', 'font-weight': 'bold', 'font-size': '180'},
+        'Center': {'fill': '#00ff00', 'font-style': 'italic', 'font-size': '160'},
+        'Plain': {'fill': '#0000ff', 'font-size': '120'},
+    })
+    assert '<script' not in results['styled text'][SVG]
+    assert [n.text for n in nodes[1:]] == ['<script/> &', 'Center', 'Plain']
+    assert all(n.get('x') == '800' and n.get('text-anchor') == 'middle' for n in nodes[1:])
+    assert all(pixels.crop((50, y - 12, 150, y + 12)).getbbox() for y in (52, 116, 148))
+    ink = {'fill': '#0000ff', 'fill-opacity': '0.500'}
+    nodes, pixels = render(results, 'text arrow', canvas='none', literal=True,
+                           styles={'</text><script>&': ink, 'ABC': ink})
     assert [n.text for n in nodes[:2]] == ['</text><script>&', 'ABC'] and '<script' not in results['text arrow'][SVG]
     assert pixels.crop((20, 40, 40, 60)).getbbox() and not pixels.crop((0, 40, 20, 60)).getbbox()
     assert pixels.crop((50, 70, 150, 95)).getbbox()
@@ -364,6 +409,10 @@ def check_clipping(results):
     for p in [(15, 148), (13, 68), (187, 116), (100, 188), (185, 43), (60, 17)]:
         assert coverage(whole, p) and not coverage(clipped, p), p
     render(results, 'outside', empty=True)
+    _, pixels = render(results, 'prolog epilog')
+    assert pixels.getpixel((36, 100)) == GREEN and pixels.getpixel((68, 100)) == BLUE
+    assert pixels.getpixel((100, 100)) == RED, 'epilog must paint over the main graphic'
+    assert not coverage(pixels, (19, 100)) and not coverage(pixels, (100, 19)), 'unclipped prolog or epilog'
     _, pixels = render(results, 'equal units')
     assert pixels.size == (200, 120) and coverage(pixels, (60, 80))
     _, pixels = render(results, 'padded')
@@ -385,6 +434,21 @@ def check_axes(results):
     assert {'Title', 'x', 'y'} <= set(labels('point axes'))
     assert {'-4', '-3', '-2.5'} <= set(labels('negative axes'))
     assert labels('ticks') == ['0', 'π', '6.283185']
+    assert labels('scientific ticks') == ['1e-7', '2e-7']
+    nodes, _ = render(results, 'tick length', styles={'mid': {'fill': '#ff0000'}})
+    assert [n.get('points') for n in nodes if n.get('stroke') == '#ff0000'] == ['1000,1016 1000,952']
+    nodes, _ = render(results, 'scaled ticks')
+    assert {'2', '5', '10'} <= {n.text for n in nodes if n.get('text-anchor') == 'end'}
+    nodes, _ = render(results, 'log x')
+    positions = {n.text: int(n.attrib['x']) for n in nodes if n.get('text-anchor') == 'middle'}
+    assert {'0.1', '1', '10', '100'} <= positions.keys()
+    decades = [positions[label] for label in ('0.1', '1', '10', '100')]
+    gaps = [b - a for a, b in zip(decades, decades[1:])]
+    assert min(gaps) > 0 and max(gaps) - min(gaps) <= 1, ('uneven log decades', positions)
+    render(results, 'styled title', styles={
+        'A < B & C': {'fill': '#0000ff', 'font-weight': 'bold', 'font-size': '180'},
+        'x': {'fill': '#ff0000', 'font-style': 'italic'},
+    })
     assert {'</text><script>x</script>&', '<x>', 'y'} <= set(labels('injection'))
     assert '<script' not in results['injection'][SVG]
     _, image = render(results, 'title only')
@@ -441,6 +505,19 @@ def check_frames(results):
     nodes, _ = render(results, 'list frame')
     assert {'a', 'b', '1', '2', '3'} <= {n.text for n in nodes}
     assert [n.get('stroke') for n in nodes[:3]] == ['#ff0000', '#ff0000', '#0000ff']
+    nodes, _ = render(results, 'styled frame', styles={'y': {'fill': '#ff0000'}})
+    assert [n.text for n in nodes if n.get('transform')] == ['y']
+    nodes, _ = render(results, 'frame ticks')
+    assert [(n.text, n.get('text-anchor')) for n in nodes if n.text] == [
+        ('one', 'middle'), ('three', 'middle'), ('0', 'end'), ('1', 'end'), ('2', 'end')]
+    nodes, _ = render(results, 'scaled frame')
+    marks = [n for n in nodes if n.get('text-anchor') == 'end']
+    assert [n.text for n in marks] == ['0.01', '0.1', '1', '10', '100']
+    view = ET.fromstring(results['scaled frame'][SVG])[1]
+    grid = {n.get('points') for n in view if n.get('stroke') == '#808080'}
+    for mark in marks:
+        y = int(mark.attrib['y']) - int(view.attrib['y']) - 40
+        assert f'0,{y} {view.attrib["width"]},{y}' in grid, mark.text
 
 
 def check(client):
@@ -449,7 +526,8 @@ def check(client):
     assert results['history']['text/plain'] == '{Graphics, Graphics}'
     assert results['callback history']['text/plain'] == '{0, Graphics}'
     assert results['timeout']['text/plain'] == 'True'
-    for name in ('numeric callback', 'radius callback', 'grid callback', 'frame callback', 'held label', *FALLBACK):
+    for name in ('numeric callback', 'radius callback', 'grid callback', 'tick callback', 'frame callback',
+                 'held style', 'held label', *FALLBACK):
         assert set(results[name]) == {'text/plain', 'text/html'}, name
     assert 'image/png' in results['image'] and 'text/latex' in results['tex']
     assert results['recovery'] == results['curve']

@@ -182,7 +182,7 @@ def benchmark(client, repeats, version, *, legacy_player=False):
     if not legacy_player:
         # Rejected scenes must not take a separate Player path on a desktop.
         with checking('unsupported Graphics3D fallback'):
-            _, [data], streams = execute(client, 'Graphics3D[Sphere[]]', len(stored),
+            _, [data], streams = execute(client, 'Graphics3D[{Opacity[.5],Sphere[]}]', len(stored),
                                          store_history=False, expected=[PLAIN])
             assert not streams and set(data) == {'text/plain', 'text/html'} and data['text/html']
 

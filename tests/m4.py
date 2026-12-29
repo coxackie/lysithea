@@ -70,10 +70,10 @@ PRESENTATION = {
     'overlay': ('Graphics3D[{' + TRIANGLE + ', Line[{{-3,0,0},{4,1,5}}]}, Axes->True, PlotRangePadding->None]'),
 }
 REJECT = {
-    'sphere': 'Sphere[]',
-    'mixed': '{' + TRIANGLE + ',Sphere[]}',
+    'bad sphere': 'Sphere[{0,0,0},-1]',
+    'mixed': '{' + TRIANGLE + ',Text["unsupported",{0,0,0}]}',
     'alpha': '{Opacity[.5],' + TRIANGLE + '}',
-    'two colors': '{Red,' + TRIANGLE + ',Blue,' + TRIANGLE + '}',
+    'translucent second face': '{Red,' + TRIANGLE + ',RGBColor[0,0,1,.5],' + TRIANGLE + '}',
     'edges': '{EdgeForm[Red],' + TRIANGLE + '}',
     'clipped': TRIANGLE + ',PlotRange->{{0,1},{0,1},{-1,1}}',
     'annotation': TRIANGLE + ',Epilog->{Text["important",{0,0}]}',
@@ -111,7 +111,7 @@ REJECT = {
     'crossing block': 'GraphicsComplex[{{0,0,0},{1,0,0},{1,1,0},{0,1,0}},Polygon[{{1,2,3,4},{1,3,2,4}}]]',
     'excess references': 'GraphicsComplex[{{0,0,0},{1,0,0},{0,1,0}},Polygon[ConstantArray[{1,2,3},40001]]]',
     'excess triangles': 'GraphicsComplex[{{0,0,0},{1,0,0},{1,1,0},{0,1,0}},Polygon[ConstantArray[{1,2,3,4},20001]]]',
-    'vertex colors': 'GraphicsComplex[{{0,0,0},{1,0,0},{0,1,0}},Polygon[{1,2,3}],VertexColors->{Red,Blue,Green}]',
+    'short vertex colors': 'GraphicsComplex[{{0,0,0},{1,0,0},{0,1,0}},Polygon[{1,2,3}],VertexColors->{Red,Blue}]',
     'bow tie': 'Polygon[{{0,0,0},{4,4,0},{0,3,0},{2,0,0}}]',
     'collapsed': 'Polygon[{{0,0,0},{1,1,1},{2,2,2}}]',
     'nonfinite': 'Polygon[{{0,0,0},{1,0,0},{0,1,Indeterminate}}]',

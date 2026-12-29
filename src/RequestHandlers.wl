@@ -41,7 +41,16 @@ If[!TrueQ[WolframLanguageForJupyter`Private`$GotRequestHandlers],
 			"execution_count" -> loopState["executionCount"], "code" -> request["code"]|>]]
 	];
 
-	resultData[value_] := Module[{data = <|"text/plain" -> toText[value]|>, rich},
+	resultData[value_] := Module[{data, rich},
+		data = WolframLanguageForJupyter`Private`Tables`bundle[HoldComplete[value], loopState["silent"]];
+		(* A single plot can exceed the scalar table depth limit. Only replace
+		   its notice if the bounded renderer validates the entire grid. *)
+		If[data === WolframLanguageForJupyter`Private`Tables`limit && !loopState["silent"] && MatchQ[value, _Grid],
+			rich = richData[value];
+			If[KeyExistsQ[rich, "image/svg+xml"], Return[Append[rich, "text/plain" -> toText[value]]]]
+		];
+		If[AssociationQ[data], Return[data]];
+		data = <|"text/plain" -> toText[value]|>;
 		(* Silent user expressions get text only, without rendering work. *)
 		If[loopState["silent"], Return[data]];
 		rich = richData[value];

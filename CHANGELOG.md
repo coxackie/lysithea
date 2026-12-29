@@ -1,5 +1,24 @@
 # Lysithea changelog
 
+## Unreleased
+
+- Extend [interactive 3D previews](docs/OUTPUTS.md#interactive-3d-previews)
+  to opaque solids, tubes, arrows, standalone paths, point clouds and colored
+  surfaces. See `tests/geometry.ipynb` for twelve saved examples.
+
+- [Combine plots](docs/OUTPUTS.md#combining-plots), captions and simple formulas
+  in a single SVG. Add graphical insets, labels, frames and nested layouts.
+  See `tests/layouts.ipynb` for twelve examples.
+
+- Render more [scientific 2D plots](docs/OUTPUTS.md#automatic-2d-plots) without
+  Player, including contour and density fields, vector plots, histograms, bars
+  and box plots. Add curves, sectors, rasters, selected transforms, log scales,
+  styled labels and legends. See `tests/graphics.ipynb` for saved examples.
+
+- Display small rectangular `Dataset`, `Grid`, `TableForm` and association
+  results as [tables](docs/OUTPUTS.md#tables) with quoted plain text and a
+  standard Jupyter Data Resource. Bare matrices keep their mathematical layout.
+
 ## 0.1.0 — First public beta (2026-12-26)
 
 - Run Wolfram Language cells in a local Wolfram Engine. Select **Wolfram Language

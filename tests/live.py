@@ -176,11 +176,11 @@ def test(cli):
         'p = Plot[Sin[t], {t, 0, 6}]', '{Head[p], Head[%], $FrontEnd === Null}',
         'Plot3D[Sin[u v], {u, 0, 3}, {v, 0, 3}]', 'If[' + independent + ', $LicenseProcesses, $Failed]',
         '--restart', 'ValueQ[x]', '$ProcessID', '$LicenseProcesses', 'Graphics[Disk[]]', 'Graphics3D[Sphere[]]',
-        'Graphics[Circle[{0,0}, 1, {0,Pi}]]', independent,
+        'Graphics[Circle[{0,0}, 1, {0,Pi}]]', 'Graphics[{Disk[], Circle[{0,0}, 1, {0,3 Pi}]}]', independent,
     ])
     sessions = [key[0] for key in requests]
-    assert len(requests) == 24, len(requests)
-    assert sessions[0] != sessions[-1] and sessions == [sessions[0]] * 17 + [sessions[-1]] * 7
+    assert len(requests) == 25, len(requests)
+    assert sessions[0] != sessions[-1] and sessions == [sessions[0]] * 17 + [sessions[-1]] * 8
     cells = list(requests.values())
     for i, cell in enumerate(cells):
         assert [s['execution_state'] for s in cell['status']] == ['busy', 'idle']
@@ -213,12 +213,14 @@ def test(cli):
     assert all(t['type'] == 'scatter3d' and t['mode'] == 'lines' for t in traces[1:])
     assert plain(cells[15]) == plain(cells[21]) == '-Graphics3D-'
     assert set(data(cells[15])) == {'text/plain', PLOTLY}
-    assert plain(cells[20]) == plain(cells[22]) == '-Graphics-'
-    assert set(data(cells[20])) == {'text/plain', 'image/svg+xml'}
+    assert plain(cells[20]) == plain(cells[22]) == plain(cells[23]) == '-Graphics-'
+    assert set(data(cells[20])) == set(data(cells[22])) == {'text/plain', 'image/svg+xml'}
     assert '<circle' in data(cells[20])['image/svg+xml']
-    assert all(set(data(cells[i])) == {'text/plain', 'text/html'} for i in (21, 22))
-    assert plain(cells[23]) == 'True', 'front end or Qt6 loaded'
-    print(f'{cli}: native PNG, SVG, Plotly and unsupported sphere/arc fallback without Qt6 OK')
+    assert '<polyline' in data(cells[22])['image/svg+xml']
+    assert set(data(cells[21])) == {'text/plain', PLOTLY} and data(cells[21])[PLOTLY]['data'][0]['i']
+    assert set(data(cells[23])) == {'text/plain', 'text/html'}
+    assert plain(cells[24]) == 'True', 'front end or Qt6 loaded'
+    print(f'{cli}: native PNG, SVG (including arc), Plotly and unsupported graphics fallback without Qt6 OK')
     assert plain(cells[17]) == 'False' and one(cells[17], 'execute_reply')['execution_count'] == 1
     durations = [round(1000 * (cells[i]['idle'] - cells[i]['busy'])) for i in (2, 4)]
     print(f'{cli}: busy to idle {durations} ms (400 ms timer); state, recovery, restart and license OK')

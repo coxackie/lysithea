@@ -1,6 +1,6 @@
 # Lysithea user guide
 
-[Lysithea](../README.md) · [Installation](INSTALL.md) · [Math and plots](OUTPUTS.md) · [Testing](TESTING.md)
+[Lysithea](../README.md) · [Installation](INSTALL.md) · [Math, tables and plots](OUTPUTS.md) · [Testing](TESTING.md)
 
 - [Try a few cells](#try-in-separate-cells) · [Completion and inspection](#completion-inspection-and-indentation) · [History](#execution-and-history)
 - [Interrupt](#interrupt-without-restarting) · [Compatibility](#compatibility-and-limitations) · [Report an issue](#reporting-issues)

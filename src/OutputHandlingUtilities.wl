@@ -38,7 +38,8 @@ If[
 	Get[FileNameJoin[{DirectoryName[$InputFileName], "Graphics3DUtilities.wl"}]];
 	(* Keep the formatter independent of names on the notebook's context path. *)
 	Block[{$ContextPath = {"System`"}},
-		Get[FileNameJoin[{DirectoryName[$InputFileName], "MathUtilities.wl"}]]
+		Get[FileNameJoin[{DirectoryName[$InputFileName], "MathUtilities.wl"}]];
+		Get[FileNameJoin[{DirectoryName[$InputFileName], "TableUtilities.wl"}]]
 	];
 	Begin["`Private`"];
 
@@ -75,7 +76,7 @@ If[
 	richData[image_Image] := With[{bytes = Quiet[ExportByteArray[image, "PNG"]]},
 		If[ByteArrayQ[bytes] && Length[bytes] > 0, <|"image/png" -> BaseEncode[bytes]|>, <||>]
 	];
-	richData[graphic_Graphics] := With[{frame = WolframLanguageForJupyter`Graphics`svgFrame[graphic]},
+	richData[graphic : (_Graphics | _Legended | _Labeled | _Framed | _Row | _Column | _Grid)] := With[{frame = WolframLanguageForJupyter`Graphics`svgFrame[graphic]},
 		If[MatchQ[frame, {_List, _String}], <|"image/svg+xml" -> Last[frame]|>, <||>]
 	];
 	richData[graphic_Graphics3D] := With[{figure = WolframLanguageForJupyter`Mesh3D`preview[graphic]},

@@ -17,15 +17,21 @@ color[RGBColor[r_, g_, b_, a_:1]] := (require[scalarQ[a] && a == 1]; "#" <> chan
 color[GrayLevel[g_, a_:1]] := color[RGBColor[g, g, g, a]];
 
 directive[s_, Directive[parts___]] := Fold[directive, s, {parts}];
-directive[s_, c : (_RGBColor | _GrayLevel)] := With[{rgb = color[c]}, require[StringQ[rgb]]; {rgb, Last[s]}];
+directive[s_, c : (_RGBColor | _GrayLevel)] := With[{rgb = color[c]}, require[StringQ[rgb]]; ReplacePart[s, 1 -> rgb]];
+(* Show on a boundary mesh can supply a matching fill and edge color. *)
+directive[s_, Directive[{c_RGBColor, EdgeForm[{e_RGBColor}]}]] := (require[c === e]; directive[s, c]);
 (* Width must stay positive when a native viewer narrows it to binary32. *)
-directive[s_, AbsoluteThickness[w_]] := (require[scalarQ[w] && 10^-45 <= w <= 32]; {First[s], N[w]});
+directive[s_, AbsoluteThickness[w_]] := (require[scalarQ[w] && 10^-45 <= w <= 32]; ReplacePart[s, 2 -> N[w]]);
+(* Marker coverage uses the squared diameter in binary32. *)
+directive[s_, AbsolutePointSize[d_]] := (require[scalarQ[d] && 2^-63 <= d <= 64]; ReplacePart[s, 3 -> N[d]]);
+(* Plotly marker sizes are pixels. Use the default 360-point graphic for relative sizes. *)
+directive[s_, PointSize[d_]] := (require[scalarQ[d]]; directive[s, AbsolutePointSize[360 d]]);
 directive[s_, Opacity[a_]] := (require[scalarQ[a] && a == 1]; s);
 directive[s_, EdgeForm[] | EdgeForm[None]] := s;
 (* The previews use their own lighting. Accept the built-in plot light rig,
-   not arbitrary user materials, texture coordinates or per-vertex paint. *)
+   not arbitrary user materials or texture coordinates. *)
 directive[s_, Specularity[GrayLevel[1], 3]] := s;
-directive[s_, HoldPattern[Lighting -> Automatic]] := s;
+directive[s_, HoldPattern[Lighting -> (Automatic | "Neutral")]] := s;
 directive[s_, HoldPattern[Lighting -> {{"Ambient", _RGBColor}, {"Directional", _RGBColor, _ImageScaled}..}]] := s;
 directive[_, _] := reject[];
 
@@ -33,11 +39,7 @@ store[pts_] := Module[{offset = vertexCount},
     vertexCount += Length[pts]; require[vertexCount <= 20000];
     Sow[triples[pts], vertexTag]; offset
 ];
-saveFaces[rows_, style_] := (
-    If[faceColor === None, faceColor = First[style]];
-    require[faceColor === First[style]];
-    Sow[rows, faceTag]
-);
+saveFaces[rows_, style_] := Sow[{First[style], rows, closedSolid}, faceTag];
 checkedIndices[ids_] := (require[Min[ids] >= 1 && Max[ids] <= groupSize]; ids + offset);
 
 (* Plot generators already group indexed faces by arity. Keep those blocks
@@ -48,15 +50,15 @@ collectBlock[rows_, style_] := Module[{width = Length[First[rows]]},
     saveFaces[checkedIndices[Developer`ToPackedArray[rows]], style]
 ];
 collect[kind_, path_List, style_] := Module[{n = Length[path], ids},
-    require[If[kind === Polygon, 3 <= n <= 16, n >= 2]];
+    require[Switch[kind, Polygon, 3 <= n <= 16, Point, n > 0, Line, n >= 2]];
     indexCount += n; require[indexCount <= 120000];
     ids = If[indexed,
         require[VectorQ[path, IntegerQ]]; checkedIndices[path],
         Range[n] + store[path]
     ];
-    If[kind === Polygon, saveFaces[{ids}, style],
-        require[++lineCount <= 1024]; Sow[{style, ids}, lineTag]
-    ]
+    Switch[kind, Polygon, saveFaces[{ids}, style],
+        Point, require[++pathCount <= 1024]; Sow[{{First[style], Last[style]}, ids}, pointTag],
+        Line, require[++pathCount <= 1024]; Sow[{Take[style, 2], ids}, lineTag]]
 ];
 collect[___] := reject[];
 
@@ -66,17 +68,29 @@ walk[list_List, style_] := (Fold[walk[#2, #1] &, style, list]; style);
 walk[GraphicsGroup[body_], style_] := (walk[body, style]; style);
 walk[Annotation[body_, _String], style_] := (walk[body, style]; style);
 walk[Style[body_, parts__], style_] := (walk[body, Fold[directive, style, {parts}]]; style);
-walk[GraphicsComplex[pts_List, body_, opts___], style_] := (
-    require[!indexed];
-    If[{opts} =!= {},
-        require[MatchQ[{opts}, {HoldPattern[VertexNormals -> _List]}]];
-        require[Length[triples[Last[First[{opts}]]]] == Length[pts]]
-    ];
+(* A vertex palette belongs to one complete GraphicsComplex. Plot3D emits
+   numeric RGB triples, whereas explicit graphics usually contain colors. *)
+vertexColor[{r_, g_, b_}] := "#" <> channel[r] <> channel[g] <> channel[b];
+vertexColor[c_] := With[{v = color[c]}, require[StringQ[v]]; v];
+walk[GraphicsComplex[pts_List, body_, opts___], style_] := Module[{rules = {opts}, palette, normals},
+    require[!indexed && Length[rules] <= 2 && AllTrue[rules, MatchQ[#, HoldPattern[(VertexColors | VertexNormals) -> _List]] &] &&
+        DuplicateFreeQ[First /@ rules]];
+    normals = option[rules, VertexNormals, None];
+    If[normals =!= None, require[Length[triples[normals]] == Length[pts]]];
+    palette = option[rules, VertexColors, None];
+    If[palette =!= None,
+        require[vertexCount == 0 && Length[palette] == Length[pts] <= 20000];
+        vertexPaint = vertexColor /@ palette];
     Block[{indexed = True, groupSize = Length[pts], offset = store[pts]}, walk[body, style]];
     style
+];
+walk[Point[p_], style_] := (
+    require[vertexPaint === None];
+    collect[Point, If[If[indexed, IntegerQ[p], VectorQ[p]], {p}, p], style]; style
 );
+walk[Line[p_List, VertexColors -> None], style_] := Block[{vertexPaint = None}, walk[Line[p], style]];
 walk[shape : (Polygon[rows_List] | Line[rows_List]), style_] := (
-    require[Length[rows] > 0];
+    require[Length[rows] > 0 && (Head[shape] === Polygon || vertexPaint === None)];
     Which[
         indexed && Head[shape] === Polygon && MatrixQ[rows, IntegerQ], collectBlock[rows, style],
         If[indexed, VectorQ[rows], MatrixQ[rows]], collect[Head[shape], rows, style],
@@ -245,17 +259,21 @@ ranges[opts_, xyz_] := Module[{spec = option[opts, PlotRange, All], padding},
 
 (* Plot3D wraps labels, sometimes twice. Only inspect literal atoms under
    HoldForm; never release a held expression or run a symbol's formatter. *)
-plain[None | Automatic | HoldForm[None] | HoldForm[Spacer[0]]] := "";
-plain[HoldForm[HoldForm[s_]]] := plain[HoldForm[s]];
-plain[HoldForm[s_String]] := s;
-plain[s_String] := s;
-plain[HoldForm[s_Symbol]] := SymbolName[Unevaluated[s]];
-plain[s_Symbol] := SymbolName[Unevaluated[s]];
-plain[HoldForm[n : (_Integer | _Real | _Rational)]] := plain[n];
-plain[n_?scalarQ] := StringReplace[ToString[number[n], InputForm],
+canCheckLabels = MemberQ[Attributes[System`Private`HasUpEvaluationsQ], HoldAllComplete];
+plain[HoldComplete[None | Automatic | Spacer[0]]] := "";
+plain[HoldComplete[HoldForm[s_]]] := plain[HoldComplete[s]];
+plain[HoldComplete[s : Except[String[___], _String]]] := s;
+plain[HoldComplete[s : Except[Symbol[___], _Symbol]]] := (
+    require[System`Private`HasUpEvaluationsQ[s] === False]; SymbolName[Unevaluated[s]]
+);
+plain[HoldComplete[n : Except[Integer[___] | Real[___], _Integer | _Real]]] := numericLabel[n];
+plain[HoldComplete[Rational[a : Except[Integer[___], _Integer], b : Except[Integer[___], _Integer]]]] := (
+    require[b != 0]; numericLabel[a/b]
+);
+numericLabel[n_] := StringReplace[ToString[number[n], InputForm],
     {".*^" -> "e", "*^" -> "e", "." ~~ EndOfString -> ""}];
 plain[_] := reject[];
-label[value_] := Module[{s = plain[value]},
+label[value_] := Module[{s = plain[HoldComplete[value]]},
     require[StringLength[s] <= 128 && Length[ToCharacterCode[s, "UTF-8"]] <= 128 &&
         StringFreeQ[s, RegularExpression["[\\p{C}\\p{Zl}\\p{Zp}<>&$]"]] &&
         (* Wolfram maps some private-use glyphs to printable characters for regex matching. *)
@@ -311,6 +329,8 @@ settings[opts_, xyz_] := Module[{limits, axes, titles, ticks, background, boxed,
             ViewVertical | ImagePadding | ImageSize | PlotRange | PlotRangePadding | Method | FaceGridsStyle) -> _] |
         HoldPattern[AxesOrigin -> (Automatic | {Automatic, Automatic, Automatic})] |
         HoldPattern[(AxesEdge | ViewCenter | ViewAngle) -> Automatic] |
+        HoldPattern[Lighting -> "Neutral"] |
+        HoldPattern[Lighting -> {{"Ambient", _GrayLevel}, {"Directional", _GrayLevel, _ImageScaled}..}] |
         HoldPattern[FaceGrids -> None]
     ]], {rule, opts}];
     limits = ranges[opts, xyz];
@@ -336,33 +356,67 @@ lineTrace[paths_, xyz_] := Module[{style = paths[[1, 1]], coordinates},
         AssociationThread[{"x", "y", "z"}, Transpose[coordinates]]]
 ];
 
-lineTraces[paths_, xyz_] := Module[{groups = SplitBy[paths, First]},
-    (* Keep drawing order. Count one null sample between paths in the same trace. *)
-    require[Length[groups] <= 32 && Total[Length /@ paths[[All, 2]]] + Length[paths] - Length[groups] <= 65536];
-    lineTrace[#, xyz] & /@ groups
+pointTrace[sets_, xyz_] := Module[{style = sets[[1, 1]], ids = Join @@ sets[[All, 2]]},
+    Join[<|"type" -> "scatter3d", "mode" -> "markers", "showlegend" -> False,
+        "marker" -> <|"color" -> First[style], "size" -> Last[style]|>|>,
+        AssociationThread[{"x", "y", "z"}, Transpose[xyz[[ids]]]]]
+];
+scatter[{}, _, _] := {};
+scatter[{paths_}, xyz_, build_] := Module[{groups = SplitBy[paths, First]},
+    (* A null separator between paths is a sample too. Points have no such gaps. *)
+    traces += Length[groups]; samples += Total[Length /@ paths[[All, 2]]] +
+        If[build === lineTrace, Length[paths] - Length[groups], 0];
+    require[traces <= 32 && samples <= 65536];
+    build[#, xyz] & /@ groups
 ];
 
-scene[g_] := Catch[Block[{indexed = False, vertexCount = 0, indexCount = 0, lineCount = 0,
-    faceColor = None, points, eps = 10.^-13}, Module[{blocks, polygons, paths, xyz, layout, extent, triangles, mesh, lines},
-    require[LeafCount[g] <= 250000 && Depth[g] <= 48];
-    {blocks, polygons, paths} = Last[Reap[walk[First[g], {"#dddddd", 1.}], {vertexTag, faceTag, lineTag}]];
-    require[Length[blocks] == 1 && Length[polygons] == 1];
-    xyz = Join @@ First[blocks];
-    layout = settings[Flatten[Rest[List @@ g]], xyz];
+triangulateFaces[{_, rows_, closed_}] := With[{result = triangulateBlock[rows]},
+    (* Never collapse a cap or a wall of a closed solid as a plot seam. *)
+    If[closed, require[Length[result] == Length[rows] (Length[First[rows]] - 2)]];
+    result
+];
+
+(* Bind colors after triangulation. A polygon can produce several triangles
+   or collapse to none. Keep the compact uniform form for ordinary surfaces. *)
+solidTrace[faces_, xyz_] := Module[{blocks, colors, triangles, paint, extent},
     extent = Max[Subtract @@ Reverse[MinMax[#]] & /@ Transpose[xyz]];
     require[extent > 0]; points = (xyz - ConstantArray[First[xyz], Length[xyz]])/extent;
-    triangles = Join @@ (triangulateBlock /@ First[polygons]);
+    blocks = triangulateFaces /@ faces;
+    triangles = Join @@ blocks;
     require[0 < Length[triangles] <= 40000];
-    mesh = Join[<|"type" -> "mesh3d", "color" -> faceColor|>,
-        AssociationThread[{"x", "y", "z"}, Transpose[xyz]],
-        AssociationThread[{"i", "j", "k"}, Transpose[triangles - 1]]];
-    lines = If[paths === {}, {}, lineTraces[First[paths], xyz]];
-    <|"data" -> Prepend[lines, mesh], "layout" -> layout|>
+    colors = faces[[All, 1]];
+    paint = Which[
+        vertexPaint =!= None, require[Length[vertexPaint] == Length[xyz] && SameQ @@ colors]; <|"vertexcolor" -> vertexPaint|>,
+        SameQ @@ colors, <|"color" -> First[colors]|>,
+        True, <|"facecolor" -> Join @@ MapThread[ConstantArray, {colors, Length /@ blocks}]|>];
+    Join[<|"type" -> "mesh3d"|>, paint, AssociationThread[{"x", "y", "z"}, Transpose[xyz]],
+        AssociationThread[{"i", "j", "k"}, Transpose[triangles - 1]]]
+];
+
+scene[Graphics3D[body_, opts___]] := Catch[Block[{indexed = False, closedSolid = False, vertexCount = 0, indexCount = 0,
+    pathCount = 0, traces = 0, samples = 0, vertexPaint = None, points, eps = 10.^-13},
+    Module[{blocks, polygons, paths, dots, xyz, layout, data, extrema},
+    require[LeafCount[HoldComplete[body, opts]] <= 250000 && Depth[HoldComplete[body, opts]] <= 48];
+    (* Check before extracting lists: even a numeric predicate can call an upvalue. *)
+    require[canCheckLabels && FreeQ[HoldComplete[body, opts], s : Except[List, _Symbol] /;
+        MatchQ[HoldComplete[s], HoldComplete[Evaluate | CompoundExpression | Symbol[___]]] ||
+        (System`Private`HasUpEvaluationsQ[s] =!= False && !MatchQ[HoldComplete[s],
+            HoldComplete[GraphicsComplex | GraphicsGroup | Polygon | Style]]), Infinity, Heads -> True]];
+    {blocks, polygons, paths, dots, extrema} = Last[Reap[walk[body, {"#dddddd", 1., 6.}],
+        {vertexTag, faceTag, lineTag, pointTag, extentTag}]];
+    require[Length[blocks] == 1 && !(polygons === paths === dots === {})];
+    xyz = Join @@ First[blocks];
+    layout = settings[Flatten[{opts}], If[extrema === {}, xyz, Join[xyz, First[extrema]]]];
+    require[vertexPaint === None || polygons =!= {}];
+    data = Join[scatter[paths, xyz, lineTrace], scatter[dots, xyz, pointTrace]];
+    If[polygons =!= {}, PrependTo[data, solidTrace[First[polygons], xyz]]];
+    <|"data" -> data, "layout" -> layout|>
 ]], unsupported];
 
 preview[g : Graphics3D[_, ___]] := Block[{$AllowInternet = False},
-    Quiet[TimeConstrained[scene[g], 5, $Failed]]
+    Quiet[TimeConstrained[MemoryConstrained[scene[g], 128 2^20, $Failed], 5, $Failed]]
 ];
 preview[_] := $Failed;
 
 End[];
+Get[FileNameJoin[{DirectoryName[$InputFileName], "Graphics3DPrimitives.wl"}]];

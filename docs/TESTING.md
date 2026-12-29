@@ -8,6 +8,12 @@ Run these commands from the source root. Start with the offline checks. Before a
 
 **Without starting Wolfram Engine:** `python3 -B tests/registration.py` checks the example kernelspecs and builds into a temporary staging root. It requires the [build dependencies](INSTALL.md#manual-build) but does not install anything on the host. Use `--package PATH` to check a trusted Arch archive instead. Both modes compare the adapter's `LICENSE` byte for byte with the original and scan the Wolfram modules for the old `Interact` and cloud deployment code. Package mode also checks the Arch license and documentation link. `python3 -B tests/scenes.py` checks two saved 3D notebooks offline. The saved notebooks in `tests/` include original outputs from development builds, not fresh beta test results.
 
+`python3 -B tests/graphics.py` validates `tests/graphics.ipynb` offline with `nbformat`, Pillow and `rsvg-convert`. It checks the saved SVGs, including the direction of the heat map, the hole in a filled region, bar and histogram geometry, error bars and labels.
+
+`python3 -B tests/layouts.py` validates the twelve saved SVG and plain-text pairs in `tests/layouts.ipynb` and checks notebook round-tripping without starting a kernel.
+
+`python3 -B tests/geometry.py` checks `tests/geometry.ipynb` offline with `nbformat` and Plotly. It validates the twelve saved 3D scenes, triangle indices, coordinates, colors, paths, markers and notebook round trip.
+
 ## Protocol checks
 
 With an activated Engine, run `python3 -B tests/protocol.py --checkout` to test a temporary installation with `jupyter_client` (also `psutil` outside Linux). Omit `--checkout` to test the active kernelspec. The protocol suite covers editing, execution, history, errors, queue behavior, heartbeat during execution, interrupt and recovery; `--audit` adds sample replies. Run license-consuming suites sequentially.
@@ -39,6 +45,10 @@ The CLI lifecycle suite uses `/proc`, Cyllene and Ersa. Isolation tests use Bubb
 
 ```sh
 python3 -B tests/math_output.py --run --headless
+python3 -B tests/tables.py --run               # isolated checkout, nbformat, six saved demo results
+python3 -B tests/graphics.py --run             # isolated checkout, scientific plots and rejection cases
+python3 -B tests/layouts.py --run              # isolated checkout, composite SVG and pixel checks
+python3 -B tests/geometry.py --run             # isolated checkout, solids, paths, markers and color
 python3 -B tests/widgets.py --run --headless   # checkout under Bubblewrap, hide Player/Qt/display
 python3 -B tests/m10.py --run                  # isolated checkout only: three sliders and exact panels
 python3 -B tests/m10_e.py --run                # composites, integral, Dropdown; nbformat, Pandoc, ipywidgets
@@ -58,6 +68,14 @@ env -u DISPLAY -u WAYLAND_DISPLAY python3 -B tests/live.py --checkout
 `tests/widgets.py --run --headless` also checks an undefined `Interact` and a notebook-defined function of that name with a local call counter. It checks the returned text and HTML without querying cloud state or invoking cloud functions.
 
 `tests/math_output.py` checks exact TeX structure, fallback, symbolic history, silent and user-expression results, formatting side effects and absence of a front end (also Qt on Linux). Use `--run` alone against the upgraded system kernel. Open `tests/math-m9.ipynb` offline, then Run All once in a fresh kernel for a visual comparison: 13 typeset and four ordinary results.
+
+`tests/tables.py --run` uses `jupyter_client` and `nbformat` to compare the [table](OUTPUTS.md#tables) wire bundles with `tests/tables.ipynb` without rewriting it. It also checks numeric fidelity, literal text, fallback, side effects, history, silence, bounds and interrupt recovery. Open the saved notebook in a client to compare the plain and table views; the last result should stay a mathematical matrix.
+
+`tests/graphics.py --run` evaluates the 16 [scientific plots](OUTPUTS.md#automatic-2d-plots) in one fresh kernel. It checks drawing and interpolation, clipped curves, held labels, callbacks, invalid input, limits, silent display, history and recovery. It does not rewrite the example. To check a client, open `tests/graphics.ipynb` offline first, then run all cells with the checkout kernel and compare the plots with the notes in the notebook.
+
+`tests/layouts.py --run` exercises [composite figures](OUTPUTS.md#combining-plots), including inset geometry, panel order, clipping, labels, unsupported children, aggregate limits, symbolic history, interruption and recovery. It uses `nbformat`, `jupyter_client`, Pillow and `rsvg-convert`. Only the separate native `GraphicsRow`, `GraphicsColumn` and `GraphicsGrid` probes allow Engine front-end warnings. For a client check, open `tests/layouts.ipynb` offline, then run all cells in a fresh checkout kernel. Compare the standing-wave nodes and the two views of the same field. Export without rerunning any cells.
+
+`tests/geometry.py --run` checks the [3D examples](OUTPUTS.md#interactive-3d-previews) in a fresh kernel, including winding, closure, cap orientation, indexed colors, fallback, held labels, budgets, symbolic history, silence, timeout and interrupt recovery. In a compatible viewer, compare the saved and recomputed scenes. Inspect the underside of the cylinder, turn the line and markers edge-on, rotate the two sheets and export the view before resetting it.
 
 Checkout tests build temporary native binaries too. The Bubblewrap checkout tests bind a temporary installation read-only and select it via `JUPYTER_PATH`. The G1, animation and `m4.py` suites run with only loopback, no display and the Player and bundled Qt directories hidden. Together they use the two CLIs, Python, Pillow, `jupyter_client`, Plotly and `rsvg-convert`. The optional `--notebook` argument writes nine headless geometry examples to a **new** path; omit it to test without saving.
 
