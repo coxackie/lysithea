@@ -171,8 +171,9 @@ def measure(client):
     for tag in BODIES:
         rows = read(client, f'M10`measure["{tag}"]', 1)
         assert isinstance(rows, list) and len(rows) == 22, (tag, rows)
-        for n, (v, same, leaves, size, payload, times) in zip([3, *range(-10, 11)], rows, strict=True):
+        for n, (v, same, leaves, size, payload, times, parity) in zip([3, *range(-10, 11)], rows, strict=True):
             assert n == v and same and leaves <= 128 and size <= 16384 and 0 < payload <= 8192
+            assert parity is True, (tag, n, 'automatic/widget LaTeX mismatch')
             assert len(times) == 4 and all(math.isfinite(t) and t >= 0 for t in times)
         cols = list(zip(*(r[5] for r in rows[1:]), strict=True))
         print(tag, 'plan/eval/convert/json us first, grid median, p95:', [round(t) for t in rows[0][5]],

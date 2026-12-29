@@ -67,7 +67,11 @@ env -u DISPLAY -u WAYLAND_DISPLAY python3 -B tests/live.py --checkout
 
 `tests/widgets.py --run --headless` also checks an undefined `Interact` and a notebook-defined function of that name with a local call counter. It checks the returned text and HTML without querying cloud state or invoking cloud functions.
 
-`tests/math_output.py` checks exact TeX structure, fallback, symbolic history, silent and user-expression results, formatting side effects and absence of a front end (also Qt on Linux). Use `--run` alone against the upgraded system kernel. Open `tests/math-m9.ipynb` offline, then Run All once in a fresh kernel for a visual comparison: 13 typeset and four ordinary results.
+`tests/math_output.py` checks exact TeX structure, fallback, symbolic history, silent and user-expression results, held operands, changed defaults, formatting side effects and absence of a front end (also Qt on Linux). It compares all 18 saved results in `tests/math-m17.ipynb` with fresh output without rewriting the file. Use `--run` alone against the upgraded system kernel.
+
+Open `tests/math-m17.ipynb` offline, then **Run All** in a fresh checkout kernel. Compare the signs on the complex coefficients, the separate solution alternatives, the convergence condition, both series remainders and the inner integral's upper bound. Expect 16 formulas; the bare eigenvalue list and last high-precision result should stay ordinary text. The earlier `tests/math-m9.ipynb` has 13 typeset and four ordinary results.
+
+`tests/m10.py` and `tests/m10_e.py` compare validated exact panel results with automatic typesetting, including the intentional typeset zero in a panel. They also test recovery if the second formula cannot be formatted. `tests/widgets.py` checks that an equation intended for substitution keeps its unit coefficient and does not evaluate to a Boolean.
 
 `tests/tables.py --run` uses `jupyter_client` and `nbformat` to compare the [table](OUTPUTS.md#tables) wire bundles with `tests/tables.ipynb` without rewriting it. It also checks numeric fidelity, literal text, fallback, side effects, history, silence, bounds and interrupt recovery. Open the saved notebook in a client to compare the plain and table views; the last result should stay a mathematical matrix.
 

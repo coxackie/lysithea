@@ -98,8 +98,9 @@ def offline(results):
 
 def measure(client):
     rows = read(client, 'M10`measure["Integrate"]', 0)
-    for n, (v, same, leaves, size, payload, times) in zip([3, *range(1, 11)], rows, strict=True):
+    for n, (v, same, leaves, size, payload, times, parity) in zip([3, *range(1, 11)], rows, strict=True):
         assert v == n and same and leaves <= 128 and size <= 16384 and 0 < payload <= 8192
+        assert parity is True, ('Integrate', n, 'automatic/widget LaTeX mismatch')
         assert len(times) == 4 and all(math.isfinite(t) and t >= 0 for t in times)
     cols = list(zip(*(r[5] for r in rows[1:]), strict=True))
     print('Integrate plan/eval/convert/json us first, grid median, p95:', [round(t) for t in rows[0][5]],
@@ -186,14 +187,16 @@ def failures(manager, client, group):
         evaluate(client, restore, 2)
         check_frame(m10.edit(client, slider, 3, output), SINE, 3)
     evaluate(client, 'M10`columnFaults[];', 2)
-    for n in (5, 6, 7, 8):
+    for n in (5, 6, 7, 8, 9):
         fail(n, n in (6, 8))
         check_frame(m10.edit(client, slider, 3, output), SINE, 3)
     # A failed first frame must not publish any models, or the first formula alone.
-    initial = SINE.replace('{a, 1, 10, 1}', '{a, 5, 10, 1}')
-    reply, events = protocol.receive(client, client.execute(initial, store_history=False), 'execute')
-    assert reply['status'] == 'ok' and [k for k, _ in events] == ['execute_input', 'execute_result']
-    assert events[-1][1]['data'][PLAIN] == 'Manipulate[...]'
+    for n in (5, 9):
+        initial = SINE.replace('{a, 1, 10, 1}', f'{{a, {n}, 10, 1}}')
+        reply, events = protocol.receive(client, client.execute(initial, store_history=False), 'execute')
+        assert reply['status'] == 'ok' and [k for k, _ in events] == ['execute_input', 'execute_result']
+        assert events[-1][1]['data'][PLAIN] == 'Manipulate[...]'
+    assert read(client, 'M10`formatFailures', 2) == 2  # One update and one initial render.
     # Queue three real comms without state reads in between; each must use its own snapshot.
     pending = [(n, widgets.send(client, slider, change(n))) for n in (1, 4, 3)]
     for n, parent in pending:

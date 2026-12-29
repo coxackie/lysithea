@@ -36,11 +36,12 @@ greek = <|"α" -> "alpha", "β" -> "beta", "γ" -> "gamma", "δ" -> "delta", "ε
     "υ" -> "upsilon", "φ" -> "phi", "χ" -> "chi", "ψ" -> "psi", "ω" -> "omega"|>;
 
 (* _Symbol also matches Symbol[code]. Even Context and UpValues can dispatch
-   upvalues. Check for definitions first with Engine 15's HoldAllComplete probe. *)
+   upvalues. Check with Engine 15's HoldAllComplete probe first; it doesn't
+   count Format or MakeBoxes rules, which need a separate held check. *)
 canInspect = MemberQ[Attributes[System`Private`HasAnyEvaluationsQ], HoldAllComplete];
 identifier[HoldComplete[s : Except[Symbol[___], _Symbol]]] := Module[{id},
     require[canInspect && System`Private`HasAnyEvaluationsQ[s] === False &&
-        Context[Unevaluated[s]] === "Global`" && Attributes[s] === {}];
+        Context[Unevaluated[s]] === "Global`" && Attributes[s] === {} && FormatValues[s] === {}];
     id = SymbolName[Unevaluated[s]];
     If[KeyExistsQ[greek, id], Return["\\" <> greek[id]]];
     require[1 <= StringLength[id] <= 16 && StringMatchQ[id, RegularExpression["[A-Za-z][A-Za-z0-9]*"]]];
@@ -73,14 +74,18 @@ frac[a_, b_] := "\\frac{" <> a <> "}{" <> b <> "}";
 tex[HoldComplete[n_Integer], outer_] /; AtomQ[Unevaluated[n]] := wrap[integer[n], n < 0 && outer >= 3];
 tex[HoldComplete[n_Real], outer_] /; AtomQ[Unevaluated[n]] := wrap[real[n], n < 0 && outer >= 3];
 tex[h : HoldComplete[_Symbol], _] := Lookup[constants, h, identifier[h]];
-tex[HoldComplete[Complex[0, 1]], _] := "\\mathrm{i}";
-tex[HoldComplete[Complex[0, -1]], outer_] := wrap["-\\mathrm{i}", outer >= 3];
+tex[HoldComplete[z_Complex], outer_] /; AtomQ[Unevaluated[z]] := Module[
+    {a = Re[z], b = Im[z], im, prefix},
+    im = If[Abs[b] === 1, "", With[{c = Abs[b]}, tex[HoldComplete[c], 2]] <> "\\,"] <> "\\mathrm{i}";
+    If[a === 0, Return[wrap[If[b < 0, "-", ""] <> im, outer >= 3 && b =!= 1]]];
+    prefix = With[{r = a}, tex[HoldComplete[r], 1]];
+    wrap[prefix <> If[b < 0, " - ", " + "] <> im, outer > 1]
+];
 tex[HoldComplete[DirectedInfinity[1]], _] := "\\infty";
 tex[HoldComplete[DirectedInfinity[-1]], outer_] := wrap["-\\infty", outer >= 3];
-tex[HoldComplete[Plus[a__]], outer_] := Module[{terms = tex[#, 1] & /@ args[HoldComplete[a]]},
-    wrap[First[terms] <> StringJoin[If[StringStartsQ[#, "-"], " - " <> StringDrop[#, 1], " + " <> #] & /@
-        Rest[terms]], outer > 1]
-];
+sumTerms[terms_, outer_] := wrap[First[terms] <> StringJoin[
+    If[StringStartsQ[#, "-"], " - " <> StringDrop[#, 1], " + " <> #] & /@ Rest[terms]], outer > 1];
+tex[HoldComplete[Plus[a__]], outer_] := sumTerms[tex[#, 1] & /@ args[HoldComplete[a]], outer];
 
 (* Wolfram stores division as a rational coefficient and/or negative powers.
    Split these structurally, without evaluating Numerator on a symbolic value. *)
@@ -127,33 +132,42 @@ functions = <|HoldComplete[Sin] -> "\\sin", HoldComplete[Cos] -> "\\cos", HoldCo
     HoldComplete[ArcTanh] -> "\\mathrm{arctanh}", HoldComplete[ArcCot] -> "\\mathrm{arccot}",
     HoldComplete[Exp] -> "\\exp", HoldComplete[Log] -> "\\log", HoldComplete[Gamma] -> "\\Gamma",
     HoldComplete[Erf] -> "\\mathrm{erf}", HoldComplete[Erfc] -> "\\mathrm{erfc}", HoldComplete[Zeta] -> "\\zeta",
-    HoldComplete[SinIntegral] -> "\\mathrm{Si}", HoldComplete[CosIntegral] -> "\\mathrm{Ci}"|>;
+    HoldComplete[SinIntegral] -> "\\mathrm{Si}", HoldComplete[CosIntegral] -> "\\mathrm{Ci}",
+    HoldComplete[Re] -> "\\mathrm{Re}", HoldComplete[Im] -> "\\mathrm{Im}",
+    HoldComplete[DiracDelta] -> "\\delta",
+    HoldComplete[EllipticK] -> "\\mathrm{EllipticK}", HoldComplete[EllipticE] -> "\\mathrm{EllipticE}"|>;
+indexed = <|HoldComplete[BesselJ] -> "J", HoldComplete[BesselY] -> "Y", HoldComplete[BesselI] -> "I",
+    HoldComplete[BesselK] -> "K", HoldComplete[HermiteH] -> "H", HoldComplete[LegendreP] -> "P"|>;
 
 (* Allow ordinary unknown functions such as f(x) in integrals and ODEs,
    not general notebook heads, formatting wrappers or executable constructs. *)
 unknown[h_] := With[{id = identifier[h]}, require[StringLength[id] == 1]; id];
 call[op_, arguments_] := op <> "(" <> StringRiffle[tex[#, 0] & /@ arguments, ", "] <> ")";
 tex[HoldComplete[Abs[x_]], _] := "\\left|" <> tex[HoldComplete[x], 0] <> "\\right|";
-tex[HoldComplete[Factorial[x_]], _] := wrap[tex[HoldComplete[x], 3], MatchQ[HoldComplete[x], HoldComplete[_Factorial]]] <> "!";
+tex[HoldComplete[Conjugate[x_]], _] := "\\overline{" <> tex[HoldComplete[x], 0] <> "}";
+tex[HoldComplete[(op : Factorial | Factorial2)[x_]], _] :=
+    wrap[tex[HoldComplete[x], 3], MatchQ[HoldComplete[x], HoldComplete[_Factorial | _Factorial2]]] <>
+        If[HoldComplete[op] === HoldComplete[Factorial], "!", "!!"];
+tex[HoldComplete[Subscript[x_Symbol, n_]], _] := identifier[HoldComplete[x]] <> "_{" <> tex[HoldComplete[n], 0] <> "}";
+(* Superscript is presentation, not Power. Don't equate them inside an expression. *)
+display[HoldComplete[Superscript[x_Symbol, n_]]] := identifier[HoldComplete[x]] <> "^{" <> tex[HoldComplete[n], 0] <> "}";
+tex[HoldComplete[HarmonicNumber[n_]], _] := "H_{" <> tex[HoldComplete[n], 0] <> "}";
+tex[HoldComplete[EllipticF[phi_, m_]], _] := call["\\mathrm{EllipticF}", {HoldComplete[phi], HoldComplete[m]}];
+tex[HoldComplete[Gamma[a_, x_]], _] := call["\\Gamma", {HoldComplete[a], HoldComplete[x]}];
+tex[HoldComplete[Hypergeometric2F1[a_, b_, c_, x_]], _] :=
+    call["{}_{2}F_{1}", args[HoldComplete[a, b, c, x]]];
 tex[HoldComplete[Binomial[n_, k_]], _] := "\\binom{" <> tex[HoldComplete[n], 0] <> "}{" <> tex[HoldComplete[k], 0] <> "}";
 tex[HoldComplete[Log[b_, x_]], _] := call["\\log_{" <> tex[HoldComplete[b], 0] <> "}", {HoldComplete[x]}];
 (* Wolfram ArcTan[x,y] uses the opposite argument order to atan2. *)
 tex[HoldComplete[ArcTan[x_, y_]], _] := call["\\mathrm{atan2}", {HoldComplete[y], HoldComplete[x]}];
 functionCall[HoldComplete[(f_Symbol)[a__]]] := Module[{op = HoldComplete[f], inputs = args[HoldComplete[a]]},
     require[Length[inputs] <= 4];
-    call[If[Length[inputs] == 1, Lookup[functions, op, unknown[op]], unknown[op]], inputs]
+    If[Length[inputs] == 2 && KeyExistsQ[indexed, op],
+        call[indexed[op] <> "_{" <> tex[First[inputs], 0] <> "}", Rest[inputs]],
+        call[If[Length[inputs] == 1, Lookup[functions, op, unknown[op]], unknown[op]], inputs]]
 ];
 functionCall[_] := reject[];
 
-limits[v_, low_, high_] := "_{" <> v <> tex[low, 0] <> "}^{" <> tex[high, 0] <> "} ";
-tex[HoldComplete[(Sum | Inactive[Sum])[a_, {v_, lo_, hi_}]], outer_] :=
-    wrap["\\sum" <> limits[identifier[HoldComplete[v]] <> " = ", HoldComplete[lo], HoldComplete[hi]] <>
-        tex[HoldComplete[a], 2], outer > 1];
-tex[HoldComplete[(Integrate | Inactive[Integrate])[a_, {v_, lo_, hi_}]], outer_] :=
-    wrap["\\int" <> limits["", HoldComplete[lo], HoldComplete[hi]] <> tex[HoldComplete[a], 2] <>
-        "\\,\\mathrm{d}" <> identifier[HoldComplete[v]], outer > 1];
-tex[HoldComplete[(Integrate | Inactive[Integrate])[a_, v_Symbol]], outer_] :=
-    wrap["\\int " <> tex[HoldComplete[a], 2] <> "\\,\\mathrm{d}" <> identifier[HoldComplete[v]], outer > 1];
 
 order[HoldComplete[n_Integer]] /; AtomQ[Unevaluated[n]] && 0 <= n <= 99 := n;
 order[_] := reject[];
@@ -165,30 +179,7 @@ tex[HoldComplete[Derivative[n__][f_Symbol][a__]], _] := Module[{orders, inputs, 
         _, "(" <> StringRiffle[integer /@ orders, ","] <> ")"];
     call[unknown[HoldComplete[f]] <> "^{" <> mark <> "}", inputs]
 ];
-differential[a_, v_, n_] := Module[{power},
-    require[n > 0];
-    power = If[n == 1, "", "^{" <> integer[n] <> "}"];
-    frac["\\mathrm{d}" <> power, "\\mathrm{d}" <> identifier[v] <> power] <> wrap[tex[a, 0], True]
-];
-tex[HoldComplete[Inactive[D][a_, v_Symbol]], outer_] :=
-    wrap[differential[HoldComplete[a], HoldComplete[v], 1], outer >= 3];
-tex[HoldComplete[Inactive[D][a_, {v_, n_}]], outer_] :=
-    wrap[differential[HoldComplete[a], HoldComplete[v], order[HoldComplete[n]]], outer >= 3];
 
-relations = <|HoldComplete[Equal] -> "=", HoldComplete[Unequal] -> "\\neq", HoldComplete[Less] -> "<",
-    HoldComplete[Greater] -> ">", HoldComplete[LessEqual] -> "\\leq", HoldComplete[GreaterEqual] -> "\\geq"|>;
-relation[HoldComplete[(op_Symbol)[a_, b_, more___]], align_] := Module[{symbol, sides},
-    symbol = Lookup[relations, HoldComplete[op], reject[]];
-    sides = tex[#, 0] & /@ args[HoldComplete[a, b, more]];
-    require[Length[sides] == 2 || HoldComplete[op] =!= HoldComplete[Unequal]];
-    First[sides] <> If[align, " &", " "] <> symbol <> " " <> StringRiffle[Rest[sides], " " <> symbol <> " "]
-];
-relation[HoldComplete[Inequality[a_, l_, b_, r_, c_]], align_] :=
-    relation[HoldComplete[l[a, b]], align] <> " " <> Lookup[relations, HoldComplete[r], reject[]] <>
-        " " <> tex[HoldComplete[c], 0];
-relation[_, _] := reject[];
-condition[HoldComplete[And[a__]]] := StringRiffle[relation[#, False] & /@ args[HoldComplete[a]], ", "];
-condition[h_] := relation[h, False];
 
 rows[env_, lines_] := "\\begin{" <> env <> "}" <> StringRiffle[lines, " \\\\ "] <> "\\end{" <> env <> "}";
 branch[HoldComplete[{value_, test_}]] := tex[HoldComplete[value], 0] <> " & " <> condition[HoldComplete[test]];
@@ -199,20 +190,26 @@ tex[HoldComplete[Piecewise[choices_List, default_:0]], outer_] := Module[{pairs 
 ];
 tex[h_, _] := functionCall[h];
 
-(* Lists are displayable only as complete systems or rectangular scalar matrices.
-   In particular, never recursively promote a vector, a rule list or a ragged row. *)
-system[eqs_] := (require[2 <= Length[eqs] <= 12]; rows["aligned", relation[#, True] & /@ eqs]);
+(* A flat vector needs explicit presentation intent. Never promote arbitrary data. *)
+vector[values_] := (require[1 <= Length[values] <= 10]; tex[#, 0] & /@ values);
 matrix[lines_] := Module[{cells},
     require[1 <= Length[lines] <= 10];
     cells = items /@ lines;
     require[SameQ @@ (Length /@ cells) && 1 <= Length[First[cells]] <= 10];
     rows["pmatrix", (StringRiffle[tex[#, 0] & /@ #, " & "] &) /@ cells]
 ];
-display[HoldComplete[MatrixForm[m_List]]] := matrix[items[HoldComplete[m]]];
-display[h : HoldComplete[{_List, ___}]] := matrix[items[h]];
-display[h : HoldComplete[{__}]] := system[items[h]];
-display[HoldComplete[And[a__]]] := system[args[HoldComplete[a]]];
-display[h : HoldComplete[_Equal | _Unequal | _Less | _Greater | _LessEqual | _GreaterEqual | _Inequality]] := relation[h, False];
+tex[HoldComplete[Inactive[Norm][v_List]], _] :=
+    "\\left\\Vert(" <> StringRiffle[vector[items[HoldComplete[v]]], ", "] <> ")\\right\\Vert";
+tex[HoldComplete[Inactive[Det][m_List]], outer_] := With[{lines = items[HoldComplete[m]]},
+    require[lines =!= {} && Length[items[First[lines]]] == Length[lines]];
+    wrap["\\det " <> matrix[lines], outer >= 3]
+];
+display[HoldComplete[MatrixForm[m_List]]] := With[{values = items[HoldComplete[m]]},
+    If[MemberQ[values, HoldComplete[_List]], matrix[values], rows["pmatrix", vector[values]]]
+];
+
+Get[FileNameJoin[{DirectoryName[$InputFileName], "MathCalculus.wl"}]];
+Get[FileNameJoin[{DirectoryName[$InputFileName], "MathRelations.wl"}]];
 display[h_] := tex[h, 0];
 
 End[];

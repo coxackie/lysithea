@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Typeset more [mathematical answers](docs/OUTPUTS.md#automatic-mathematics),
+  including complex numbers, solution rules, conditions, Taylor and Laurent
+  series, iterated calculus and selected special functions. See
+  `tests/math-m17.ipynb` for saved examples and ordinary text fallbacks.
+
 - Extend [interactive 3D previews](docs/OUTPUTS.md#interactive-3d-previews)
   to opaque solids, tubes, arrows, standalone paths, point clouds and colored
   surfaces. See `tests/geometry.ipynb` for twelve saved examples.

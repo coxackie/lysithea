@@ -9,9 +9,9 @@ The kernel produces standard Jupyter output. What you see depends on the client.
 
 ## Automatic mathematics
 
-Evaluate an expression normally, without a trailing semicolon. The kernel sends **one** result containing `text/plain` and, for supported values, a standard `text/latex` alternative enclosed in `$$…$$`. The client chooses what to display. This works without a TeX installation, Player, Qt or a second kernel. It is independent of the slider formatter below.
+Evaluate an expression normally, without a trailing semicolon. The kernel sends **one** result containing `text/plain` and, for supported values, a standard `text/latex` alternative enclosed in `$$…$$`. The client chooses what to display. This works without a TeX installation, Player, Qt or a second kernel. Validated exact [slider calculations](#interactive-mathematics) use the same mathematical notation. A formula that only substitutes slider values stays unevaluated; typesetting it does not grant permission to run more code.
 
-Try the saved notebook `tests/math-m9.ipynb` in the source checkout or run these examples in separate cells in a fresh session:
+Try `tests/math-m9.ipynb` for the basics or `tests/math-m17.ipynb` for complex roots, conditions and series. Both include saved results. Or run these examples in separate cells in a fresh session:
 
 ```wl
 1/2 + 1/3
@@ -21,13 +21,20 @@ Inactive[Sum][x^k/k!, {k, 0, n}]
 {α + β == 5, α - β == 1}
 {{1, 1, 5}, {1, -1, 1}}
 Piecewise[{{0, x < 0}, {x, x <= 1}}, 1]
+Solve[x^2 + 1 == 0, x]
+Integrate[Exp[-a x], {x, 0, Infinity}]
+Series[Log[x], {x, 1, 3}]
+MatrixForm[Eigenvalues[{{0, -1}, {1, 0}}]]
 ```
 
 - **The result, not the input, is formatted.** The first example shows five sixths. `Integrate[1/(1 + x^2), x]` gives an arctangent; `Inactive[Integrate]` keeps the integral sign. Run `x^2 + 1`, `%`, then `Head[%]` in order: the last result is `Plus`, not a string or a formatting wrapper. Jupyter history stays plain. Silent requests skip rich output.
-- Supported values include exact fractions, sums and products, powers, square roots, real `Surd` roots, selected constants, Greek variables and elementary functions, undefined one-letter functions and their derivatives, single-variable calculus, equations, systems, rectangular scalar matrices and ordered piecewise cases. A principal `x^(1/3)` retains its fractional exponent; it is not `Surd[x,3]` for negative `x`.
+- **Numbers and functions.** Exact fractions, complex numbers, arithmetic, powers, roots, selected constants, Greek variables, subscripts, standalone superscripts, factorials and double factorials are supported. A principal `x^(1/3)` retains its fractional exponent; it is not `Surd[x,3]` for negative `x`. Functions include elementary functions, undefined one-letter functions, selected Bessel functions, Hermite and Legendre polynomials, harmonic numbers and some elliptic, gamma and hypergeometric functions. Complex components must be exact or machine numbers that can be shown without changing their values.
+- **Solutions and conditions.** Equations, systems, piecewise cases, logical combinations, membership in the reals, integers or complex numbers and `ConditionalExpression` keep their conditions. Solutions such as `{{x -> -I}, {x -> I}}` keep both list levels. Each alternative must give immediate rules for the same distinct variables or simple function targets in the same order. Arbitrary rule lists are not assumed to be solutions.
+- **Calculus.** Try `Inactive[D][f[x, y], {x, 2}, y]` or `Inactive[Integrate][x y, {x, 0, 1}, {y, 0, x}]`. Iterated integrals, sums and products accept simple bounds. Inactive limits support the usual real two-sided and one-sided directions. Taylor and Laurent series retain the center, integer powers and remainder order. Fractional-power series keep ordinary output.
+- **Linear algebra.** Rectangular scalar matrices display automatically. Use `MatrixForm` to show a flat vector as a column. `Inactive[Det]` on a square matrix and `Inactive[Norm]` on a vector show the operation instead of its answer.
 - Integers, ordinary reals, strings, flat vectors, ragged lists and unsupported forms keep ordinary output. A client may also fall back to plain text if it cannot render a particular formula. `TeXForm[42]` explicitly requests LaTeX even for an integer. It uses the Engine's own formatter, which can produce commands outside a client's subset. Do not use a string containing TeX to request typesetting.
-- Automatic conversion walks held subexpressions and does not use general `TraditionalForm` or `MakeBoxes` formatting rules. It leaves inactive operands unevaluated. The ordinary plain representation still follows the session's output settings. This is not a sandbox for executing untrusted notebook code.
-- The automatic pass has a one-second budget and checks the held expression (up to 512 leaves, depth 24, 64 KiB) and complete LaTeX (4 KiB including delimiters). Matrices are at most 10 × 10; systems and piecewise conditions have at most 12 rows each, excluding the default case. Unsupported or oversized parts cause the **whole** value to fall back rather than silently dropping terms. Graphics, animations and live controls retain their own formats.
+- Automatic conversion walks held subexpressions and does not use general `TraditionalForm` or `MakeBoxes` formatting rules. It leaves inactive operands unevaluated and falls back for variables with custom formatting definitions. The ordinary plain representation still follows the session's output settings. This is not a sandbox for executing untrusted notebook code.
+- The automatic pass has a one-second budget and checks the held expression (up to 512 leaves, depth 24, 64 KiB) and complete LaTeX (4 KiB including delimiters). Matrices are at most 10 × 10. Systems, solution alternatives, bindings per alternative, terms per logical connective and piecewise branches (excluding the default) are limited to 12 each. Iterated operators accept up to four specifications; series accept up to 16 stored coefficients. Unsupported or oversized parts cause the **whole** value to fall back rather than silently dropping terms. Graphics, animations and live controls retain their own formats.
 
 ## Tables
 

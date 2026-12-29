@@ -240,6 +240,10 @@ def check_m8(client):
     equation = 'Manipulate[x^2 == b, {b,1,3,1}, ContinuousAction -> False]'
     assert exercise(equation, LATEX, 2) == ({PLAIN: 'x^2 == 1', LATEX: '$$x^{2} = 1$$'},
                                             {PLAIN: 'x^2 == 2', LATEX: '$$x^{2} = 2$$'})
+    # Substitution keeps the unit factor and the equality, even when both sides would evaluate to x.
+    assert exercise('Manipulate[b x == x, {b,1,2,1}]', LATEX, 2) == (
+        {PLAIN: '1 * x == x', LATEX: r'$$1 \cdot x = x$$'},
+        {PLAIN: '2 * x == x', LATEX: r'$$2 \cdot x = x$$'})
     _, formula = exercise('Manipulate[TraditionalForm[Sin[b x]], {b,1,3,1}]', LATEX, 2)
     assert formula == {PLAIN: 'Sin[2 * x]', LATEX: r'$$\sin(2 \cdot x)$$'}
     _, number = exercise('Manipulate[TeXForm[n^2], {n,1,3,1}]', LATEX, 2)

@@ -37,6 +37,8 @@ src/GraphicsTransforms.wl
 src/GraphicsUtilities.wl
 src/Initialization.wl
 src/KernelForWolframLanguageForJupyter.wl
+src/MathCalculus.wl
+src/MathRelations.wl
 src/MathUtilities.wl
 src/MessagingUtilities.wl
 src/OutputHandlingUtilities.wl
@@ -71,6 +73,7 @@ tests/m10.wl
 tests/m10_e.py
 tests/m4.py
 tests/m5.py
+tests/math-m17.ipynb
 tests/math-m9.ipynb
 tests/math_output.py
 tests/mesh-blocks.wl

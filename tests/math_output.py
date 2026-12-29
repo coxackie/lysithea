@@ -1,10 +1,11 @@
-"""Opt-in M9 automatic math checks. Run with one free Engine license:
+"""Opt-in automatic math checks. Run with one free Engine license:
 
     python3 -B tests/math_output.py --run --checkout
     python3 -B tests/math_output.py --run --headless
 """
 
 import argparse
+import json
 import re
 import sys
 import tempfile
@@ -102,6 +103,31 @@ EXACT = {
     'D[f[x,y],x,y]': r'f^{(1,1)}(x, y)',
     'p[1,2]': 'p(1, 2)',
     'Infinity': r'\infty',
+    '1.25-2.5 I': r'1.25 - 2.5\,\mathrm{i}',
+    '(1+I)^x': r'\left(1 + \mathrm{i}\right)^{x}',
+    '(-I/3)^x': r'\left(-\frac{1}{3}\,\mathrm{i}\right)^{x}',
+    'Conjugate[z] + Re[z] - I Im[z]': r'\overline{z} - \mathrm{i} \cdot \mathrm{Im}(z) + \mathrm{Re}(z)',
+    'Subscript[x,1] + Subscript[x,2]': 'x_{1} + x_{2}',
+    'Superscript[x,n]': 'x^{n}',
+    'Factorial2[Factorial[n]]': r'\left(n!\right)!!',
+    'Factorial[Factorial2[n]]': r'\left(n!!\right)!',
+    'Inactive[Det][{{a,b},{c,d}}]^2': r'\left(\det \begin{pmatrix}a & b \\ c & d\end{pmatrix}\right)^{2}',
+    'Inactive[Norm][{x,y,z}]': r'\left\Vert(x, y, z)\right\Vert',
+    'Solve[{x+y==3,x-y==1},{x,y}]': r'\{\{x \to 2, y \to 1\}\}',
+    '{{x->ConditionalExpression[1,z>0]}}': r'\{\{x \to \left(1 \quad \mathrm{if}\; z > 0\right)\}\}',
+    'Element[x, Integers] && (x < 0 || x > 2)': r'x \in \mathbb{Z} \wedge \left(x < 0 \vee x > 2\right)',
+    'Series[Sin[x],{x,0,0}]': r'\mathcal{O}\left(x\right)',
+    'Series[Sin[x]/x,{x,0,4}]': r'1 - \frac{x^{2}}{6} + \frac{x^{4}}{120} + \mathcal{O}\left(x^{5}\right)',
+    'Inactive[Limit][f[t], t -> 0]': r'\lim_{t \to 0} f(t)',
+    'Inactive[Limit][f[t], t -> -2, Direction -> 1]': r'\lim_{t \to \left(-2\right)^{-}} f(t)',
+    'Inactive[Sum][i j,{i,1,n},{j,1,i}]': r'\sum_{i = 1}^{n} \sum_{j = 1}^{i} i \cdot j',
+    'Inactive[Product][i j,{i,1,n}]': r'\prod_{i = 1}^{n} \left(i \cdot j\right)',
+    'BesselJ[n,x]': 'J_{n}(x)',
+    'HermiteH[n,x]': 'H_{n}(x)',
+    'LegendreP[n,x]': 'P_{n}(x)',
+    'EllipticK[x]': r'\mathrm{EllipticK}(x)',
+    'Hypergeometric2F1[a,b,c,x]': '{}_{2}F_{1}(a, b, c, x)',
+    'Gamma[a,x]': r'\Gamma(a, x)',
 }
 
 
@@ -110,7 +136,14 @@ def check_boundaries(client, count):
         data, _ = result(client, code, count, store_history=False)
         assert data.get(LATEX) == '$$' + expected + '$$', (code, data)
     for code in ('pt[1,2]', '{{1,2},{3}}', 'IdentityMatrix[11]', '10^101 + x',
-                 'Nest[Sin, x, 26]', 'Table[k^2, {k,520}]', 'HoldComplete[1/3]'):
+                 'Nest[Sin, x, 26]', 'Table[k^2, {k,520}]', 'HoldComplete[1/3]',
+                 'MatrixForm[Range[11]]', 'Inactive[Det][{{x,y}}]', 'Superscript[x,2] != x^2',
+                 '{x->1}', '{{x->1},{y->2}}', '{{x->1,x->2}}', '{{x->1},{x->2,y->1}}',
+                 '{{"x"->1}}', '{{x->1},{x->Hold[2]}}', 'Table[{x->i},{i,13}]', 'C[100]',
+                 'Series[1/(1-x),{x,0,17}]', 'Series[Sqrt[x] Exp[x],{x,0,3}]',
+                 'Inactive[Limit][f[t],t->Infinity,Direction->-1]', 'Inactive[Limit][f[t],t->0,Direction->I]',
+                 'Inactive[Sum][1,{i,1,n},{j,1,i},{k,1,j},{l,1,k},{m,1,l}]',
+                 'Inactive[Integrate][1,{i,0,n},{i,0,j}]', 'Inactive[D][f[x],{x,99},y]'):
         data, _ = result(client, code, count, store_history=False)
         assert set(data) == {PLAIN, HTML}, (code, data.keys())
     protocol.execute(client, 'm9Formats = 0; Format[m9Custom,OutputForm] := (m9Formats++; "custom");',
@@ -119,6 +152,42 @@ def check_boundaries(client, count):
     check_normal('m9Custom', custom, 'custom')
     protocol.execute(client, 'm9Formats', count, store_history=False, expected=['1'])
     print(f'{len(EXACT)} exact formatting cases, bounds, fallback and single OutputForm pass OK')
+
+
+def check_held(client, count):
+    # Inspect the held pass directly: ordinary output may itself use Format rules.
+    bundle = 'WolframLanguageForJupyter`Private`Math`bundle'
+    setup = ('m17Hits=0; m17Late:=(m17Hits++;1); '
+             'q/:HoldPattern[Context[q]]:=(m17Hits++;"Global`"); '
+             'r/:HoldPattern[FormatValues[r]]:=(m17Hits++;{}); '
+             'Format[m17Custom]:=(m17Hits++;"unexpected"); '
+             'm17Box/:MakeBoxes[m17Box,TraditionalForm]:=(m17Hits++;"unexpected"); '
+             'SetOptions[Limit,Direction:>(m17Hits++;1)];')
+    protocol.execute(client, setup, count, store_history=False)
+    for term in ('Complex[m17Hits++,1]', 'C[Integer[m17Hits++]]', '{{x:>m17Hits++}}', '{{x->m17Late}}',
+                 '{{q->2}}', '{{r->2}}', 'Element[m17Custom,Integers]', 'Conjugate[m17Box]',
+                 'Subscript[Symbol[m17Hits++],1]',
+                 'SeriesData[x,0,{1,m17Hits++},0,2,1]', 'SeriesData[x,Symbol[m17Hits++],{},0,0,1]',
+                 'Inactive[D][f[x],{x,Integer[m17Hits++]}]', 'Inactive[Limit][f[t],t->0]',
+                 'Inactive[Product][f[t],{t,0,m17Hits++}]'):
+        protocol.execute(client, f'{bundle}[HoldComplete[{term}]] === <||>', count,
+                         store_history=False, expected=['True'])
+    protocol.execute(client, 'SetOptions[Limit,Direction->Reals];m17Hits', count,
+                     store_history=False, expected=['0'])
+    print('Held operands, changed limit defaults and formatting hooks stayed inert')
+
+
+def check_demo(client, count):
+    book = json.loads(Path(__file__).with_name('math-m17.ipynb').read_text(encoding='utf-8'))
+    codes = [cell for cell in book['cells'] if cell['cell_type'] == 'code']
+    assert len(codes) == 18 and book['metadata']['kernelspec']['name'] == live.KERNEL
+    for n, cell in enumerate(codes, 1):
+        saved, = cell['outputs']
+        assert saved['output_type'] == 'execute_result' and saved['execution_count'] == cell['execution_count'] == n
+        data, _ = result(client, ''.join(cell['source']), count, store_history=False)
+        expected = HTML if cell['id'] in ('ordinary', 'eigenvalues') else LATEX
+        assert set(data) == {PLAIN, expected} and data == {k: ''.join(v) for k, v in saved['data'].items()}, cell['id']
+    print('All 18 saved mathematical results reproduced without rewriting the notebook')
 
 
 def check_normal(code, data, expected):
@@ -175,7 +244,9 @@ def check(client, isolated):
         count += 1
         data, _ = result(client, code, count)
         check_normal(code, data, expected)
+    check_demo(client, count)
     check_boundaries(client, count)
+    check_held(client, count)
     protocol.execute(client, '{$FrontEnd === Null, $LicenseProcesses}', count, store_history=False,
                      expected=['{True, 1}'])
     if sys.platform == 'linux':
@@ -185,7 +256,7 @@ def check(client, isolated):
 
 def run(checkout, isolated):
     if list(live.running_kernels()):
-        raise SystemExit('Close other Wolfram kernels before running M9.')
+        raise SystemExit('Close other Wolfram kernels before running the math checks.')
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         if checkout:
@@ -217,7 +288,7 @@ if __name__ == '__main__':
     parser.add_argument('--isolated-peer', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not __debug__:
-        raise SystemExit('M9 requires Python assertions; disable optimization.')
+        raise SystemExit('Math checks require Python assertions; disable optimization.')
     if args.headless:
         command = [sys.executable, '-B', '/tmp/lysithea/tests/math_output.py', '--run', '--isolated-peer']
         completed = headless.run(command, checkout=True)

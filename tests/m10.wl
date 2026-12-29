@@ -2,7 +2,7 @@
    and compact Output JSON envelope. *)
 Begin["M10`"];
 
-sample[tag_, n_] := Module[{h = D0`inputs[tag], plan, answer, data, bytes, times, ordinary},
+sample[tag_, n_] := Module[{h = D0`inputs[tag], plan, answer, data, bytes, times, ordinary, automatic, parity},
     If[tag === "Integrate", h = HoldComplete[Manipulate[Integrate[Sin[Global`a Global`x], Global`x],
         {Global`a, 1, 10, 1}]]];
     times = {
@@ -12,8 +12,13 @@ sample[tag_, n_] := Module[{h = D0`inputs[tag], plan, answer, data, bytes, times
         First[AbsoluteTiming[bytes = D0`encode[WolframLanguageForJupyter`Private`widgetDisplay[data]];]]
     };
     (* Only on a clean Global`x, outside the measured phases. *)
-    ordinary = D0`held[D0`reference[tag, n]] /. HoldPattern[Global`x] -> WolframLanguageForJupyter`Private`exactX;
-    {n, answer === ordinary, LeafCount[answer], ByteCount[answer], Length[bytes], 10^6 times}
+    ordinary = D0`held[D0`reference[tag, n]];
+    automatic = WolframLanguageForJupyter`Private`Math`bundle[ordinary];
+    parity = If[ordinary === HoldComplete[0],
+        automatic === <||> && data["text/latex"] === "$$0$$",
+        StringQ[automatic["text/latex"]] && automatic["text/latex"] === data["text/latex"]];
+    ordinary = ordinary /. HoldPattern[Global`x] -> WolframLanguageForJupyter`Private`exactX;
+    {n, answer === ordinary, LeafCount[answer], ByteCount[answer], Length[bytes], 10^6 times, parity}
 ];
 measure[tag_] := D0`budget[sample[tag, #] & /@ Prepend[Range[If[tag === "Integrate", 1, -10], 10], 3]];
 
@@ -49,6 +54,10 @@ columnFaults[] := (
     WolframLanguageForJupyter`Private`exactPair["integral", 6] := (phase = 6; Pause[2]; {0, 1});
     WolframLanguageForJupyter`Private`widgetPlot[p_Association, {7}] := $Failed;
     WolframLanguageForJupyter`Private`widgetPlot[p_Association, {8}] := (phase = 8; Pause[2]; $Failed);
+    (* Only the checked second answer at 9 loses its LaTeX alternative. *)
+    formatFailures = 0;
+    With[{h = D0`held[-Cos[9 WolframLanguageForJupyter`Private`exactX]/9]},
+        WolframLanguageForJupyter`Private`Math`widgetBundle[h] := (formatFailures++; <||>)];
 );
 
 End[];
