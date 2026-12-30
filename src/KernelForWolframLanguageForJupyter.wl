@@ -160,7 +160,9 @@ End[]; (* `Private` *)
 
 (* end the WolframLanguageForJupyter package *)
 EndPackage[]; (* WolframLanguageForJupyter` *)
-(* $ContextPath = DeleteCases[$ContextPath, "WolframLanguageForJupyter`"]; *)
+(* EndPackage exposes adapter names such as the evaluator's line iterator.
+   Keep them explicitly addressable, but never resolve notebook input to them. *)
+$ContextPath = DeleteCases[$ContextPath, "WolframLanguageForJupyter`"];
 
 (************************************
 	evaluate loop[]

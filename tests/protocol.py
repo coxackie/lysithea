@@ -138,6 +138,16 @@ def check_editor(client, audit):
         assert isinstance(text, str), result
         return text
 
+    # These ordinary notebook names also occur in the adapter's request loop.
+    execute(client, 'line = 41;', 0, silent=True)
+    execute(client, 'line + 1', 0, store_history=False, expected=['42'])
+    execute(client, 'SameQ[Context[line],Context[reply],Context[data],Context[loopState],"Global`"]',
+            0, store_history=False, expected=['True'])
+    execute(client, 'reply = 2; data = {line, reply};', 0, silent=True)
+    execute(client, 'data', 0, store_history=False, expected=['{41, 2}'])
+    assert 'Global`line' in complete('Global`lin')['matches']
+    execute(client, 'Clear[line, reply, data];', 0, silent=True)
+
     execute(client, 'editorPath = $ContextPath; editorHits = 0; '
             'editorDelayed := (editorHits++; 123); editorFn[arg_] := (editorHits++; arg);',
             0, silent=True)

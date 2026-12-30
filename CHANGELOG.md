@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep notebook variables such as `line`, `data` and `reply` separate from
+  kernel internals. Assignments now survive across cells without changing
+  the request loop.
+
 - Preview small [graphs and networks](docs/OUTPUTS.md#graphs-and-networks)
   as static SVGs, including directed edges, loops, parallel edges and weight
   labels. See `tests/graphs.ipynb` for saved examples.

@@ -187,7 +187,7 @@ def check(manager, client, isolated):
     pid, licenses = protocol.read(client, '{$ProcessID,$LicenseProcesses}')
     assert licenses == 1 and list(live.running_kernels()) == [pid]
     count = demo(client) + 1
-    code = 'graphLine=$Line; builds=0; saved=Graph[(builds++;{1->2}),VertexCoordinates->{{0,0},{1,0}}]'
+    code = 'line=$Line; builds=0; saved=Graph[(builds++;{1->2}),VertexCoordinates->{{0,0},{1,0}}]'
     data, expressions = result(client, code, count, user_expressions={'copy': 'saved'})
     parse(data)
     assert expressions['copy'] == {'status': 'ok', 'metadata': {}, 'data': data}
@@ -207,7 +207,7 @@ def check(manager, client, isolated):
         assert set(value) == {PLAIN, HTML} and value[PLAIN].strip() and value[HTML], (source, value.keys())
 
     probe('saved;')
-    probe('{Head[%],Out[graphLine]===saved,VertexCount[hidden],builds}', ['{Graph, True, 2, 1}'])
+    probe('{Head[%],Out[line]===saved,VertexCount[hidden],builds}', ['{Graph, True, 2, 1}'])
     drawing(show)
     limits(show, reject)
     safety(probe, show, reject)
