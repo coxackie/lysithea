@@ -1,13 +1,7 @@
 """Validate layouts.ipynb offline. Add --run for one isolated checkout session."""
 
-import sys
-import time
-from pathlib import Path
-
-
 import headless
 import live
-import nbformat
 import protocol
 from graphics import NS, SVG, parse, pixels
 from math_output import HTML, LATEX, PLAIN, result
@@ -33,17 +27,12 @@ def example(name, data):
 
 
 def demo(client=None):
-    book = nbformat.read(Path(__file__).with_name('layouts.ipynb'), 4)
-    nbformat.validate(book)
-    assert book.metadata.kernelspec.name == live.KERNEL and nbformat.reads(nbformat.writes(book), 4) == book
-    cells = [cell for cell in book.cells if cell.cell_type == 'code']
+    cells = headless.demo_cells('layouts.ipynb')
     assert len(cells) == 12 and {'calculus', 'scientific-grid', 'fields'} <= {c.id for c in cells}
     history = []
     for count, cell in enumerate(cells, 1):
-        assert cell.source.strip() and len(cell.outputs) == 1, count
-        saved, = cell.outputs
-        assert saved.output_type == 'execute_result' and saved.execution_count == cell.execution_count == count
-        example(cell.id, saved.data)
+        assert cell.source.strip(), count
+        example(cell.id, cell.outputs[0].data)
         if client is not None:
             data, _ = result(client, cell.source, count)
             example(cell.id, data)
@@ -316,10 +305,7 @@ def interrupt(manager, client, count, probe, reject, draw):
     protocol.execute(client, code, count, silent=True, user_expressions={'slow': code})
     probe('layoutEntered', ['0'])
     reject(code)  # the shared two-second conversion deadline
-    parent = client.execute(code, allow_stdin=False, store_history=False)
-    _, results, streams = protocol.execution(client, parent, code, count, error='KeyboardInterrupt',
-                                             on_input=lambda: (time.sleep(0.1), manager.interrupt_kernel()))
-    assert not results and not streams
+    protocol.interrupt_render(manager, client, code, count)
     probe('layoutEntered', ['2'])
     _, image = draw('Row[{bluePanel,redPanel}]')
     rectangles(image, (120, 60), (BLUE, (0, 0, 40, 60)), (RED, (40, 10, 120, 50)))
@@ -374,10 +360,4 @@ def check(manager, client, isolated):
 
 
 if __name__ == '__main__':
-    if not __debug__:
-        raise SystemExit('Enable assertions.')
-    if len(sys.argv) == 1:
-        demo()
-    else:
-        import m10
-        m10.run(__file__, check)
+    headless.run_demo(__file__, demo, check)

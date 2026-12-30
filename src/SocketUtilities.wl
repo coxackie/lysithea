@@ -23,9 +23,7 @@ If[
 	get required paclets
 *************************************)
 
-	(* obtain ZMQ utilities *)
-	Needs["ZeroMQLink`"]; (* socketWriteFunction, ZeroMQLink`Private`ZMQWriteInternal,
-								ZeroMQLink`ZMQSocketWriteMessage *)
+	Needs["ZeroMQLink`"];
 
 (************************************
 	private symbols
@@ -35,25 +33,11 @@ If[
 	Begin["`Private`"];
 
 (************************************
-	utility for writing a part
-		of a message frame to a
-		socket
-*************************************)
-
-	(* write a part of a message frame to a socket *)
-	(* adjust for differences in Wolfram Engine version *)
-	If[TrueQ[$VersionNumber < 12.0],
-		Options[socketWriteFunction] = {"Asynchronous"->False,"Multipart"->False};
-		socketWriteFunction[sock_, data_List, opts:OptionsPattern[]] := ZeroMQLink`Private`ZMQWriteInternal[sock, data, opts];
-		socketWriteFunction[sock_, data_ByteArray, rest___]:= socketWriteFunction[sock, Normal[data], rest]
-		,
-		socketWriteFunction = ZeroMQLink`ZMQSocketWriteMessage
-	];
-
-(************************************
 	utility for writing a message
 		frame to a socket
 *************************************)
+
+	socketWriteFunction = ZeroMQLink`ZMQSocketWriteMessage;
 
 	(* write a message frame that matches Jupyter's messaging protocols to a socket *)
 	(* A multipart send cannot be abandoned between frames. *)

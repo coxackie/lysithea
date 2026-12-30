@@ -5,9 +5,6 @@ import math
 import os
 from pathlib import Path
 import sys
-import time
-
-import nbformat
 
 import headless
 import live
@@ -33,20 +30,12 @@ def resource(bundle):
 
 
 def demo(client):
-    book = nbformat.read(Path(__file__).with_name('tables.ipynb'), 4)
-    nbformat.validate(book)
-    again = nbformat.reads(nbformat.writes(book), 4)
-    assert again == book and book.metadata.kernelspec.name == live.KERNEL
     tables = {}
     history = []
-    for cell in book.cells:
-        if cell.cell_type != 'code':
-            continue
-        count = len(history) + 1
+    for count, cell in enumerate(headless.demo_cells('tables.ipynb'), 1):
         data, _ = result(client, cell.source, count)
-        saved, = cell.outputs
-        assert saved.output_type == 'execute_result' and saved.metadata == {}
-        assert saved.execution_count == cell.execution_count == count
+        saved = cell.outputs[0]
+        assert saved.metadata == {}
         assert json.dumps(data, sort_keys=True) == json.dumps(saved.data, sort_keys=True), cell.id
         history.append([1, count, [cell.source, data[PLAIN]]])
         if cell.id == 'matrix':
@@ -185,10 +174,7 @@ def bounds(manager, client, count, show, evaluate):
     evaluate('entered=0;' + TABLES + 'scalar[HoldComplete[424242]]:=(entered++;Pause[3];1);')
     code = 'Grid[{{424242}}]'
     assert show(code) == LIMIT
-    parent = client.execute(code, allow_stdin=False, store_history=False)
-    _, results, streams = protocol.execution(client, parent, code, count, error='KeyboardInterrupt',
-                                             on_input=lambda: (time.sleep(0.1), manager.interrupt_kernel()))
-    assert not results and not streams
+    protocol.interrupt_render(manager, client, code, count)
     evaluate('entered', ['2'])
     assert RESOURCE in show('Grid[{{1}}]')
     print('Bounds, timeout, interrupt and recovery OK')

@@ -86,62 +86,16 @@ If[
 		WolframLanguageForJupyter`Private`Math`bundle[HoldComplete[value]]
 	];
 
-	(* generate HTML for the textual form of a result *)
-	toOutTextHTML[result_, plain_String] :=
-		Module[
-			{
-				(* if the result should be marked as TeX *)
-				isTeX
-			},
-			(* check if the result should be marked as TeX *)
-			isTeX = ((Head[result] === TeXForm) || ($outputSetToTeXForm));
-			Return[
-				StringJoin[
+	WolframLanguageForJupyter`Private`htmlEntities[text_String] :=
+		StringJoin[{"&#", IntegerString[#], ";"} & /@ ToCharacterCode[text, "Unicode"]];
 
-					(* mark this result as preformatted only if it isn't TeX *)
-					If[
-						!isTeX,
-						{
-							(* preformatted *)
-							"<pre style=\"",
-							(* use Courier *)
-							StringJoin[{"&#", ToString[#1], ";"} & /@ ToCharacterCode["font-family: \"Courier New\",Courier,monospace;", "Unicode"]], 
-							"\">"
-						},
-						{}
-					],
-
-					(* mark the text as TeX, if is TeX *)
-					If[isTeX, "&#36;&#36;", ""],
-
-					(* the textual form of the result *)
-					({"&#", ToString[#1], ";"} & /@ 
-						ToCharacterCode[
-							If[
-								isTeX,
-								(* if the result is TeX, do not allow line breaks *)
-								toText[result, Infinity],
-								(* Do not invoke the notebook's OutputForm rules twice. *)
-								plain
-							],
-							"Unicode"
-						]),
-
-					(* mark the text as TeX, if is TeX *)
-					If[isTeX, "&#36;&#36;", ""],
-
-					(* mark this result as preformatted only if it isn't TeX *)
-					If[
-						!isTeX,
-						{
-							(* end the element *)
-							"</pre>"
-						},
-						{}
-					]
-				]
-			];
-		];
+	With[{style = WolframLanguageForJupyter`Private`htmlEntities["font-family: \"Courier New\",Courier,monospace;"]},
+		toOutTextHTML[result_, plain_String] := If[Head[result] === TeXForm || $outputSetToTeXForm,
+			WolframLanguageForJupyter`Private`htmlEntities["$$" <> toText[result, Infinity] <> "$$"],
+			(* Reuse plain text so the notebook's OutputForm rules run only once. *)
+			"<pre style=\"" <> style <> "\">" <> WolframLanguageForJupyter`Private`htmlEntities[plain] <> "</pre>"
+		]
+	];
 
 	(* end the private context for WolframLanguageForJupyter *)
 	End[]; (* `Private` *)

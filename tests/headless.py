@@ -54,6 +54,32 @@ def run(args, *, checkout=False, hide_converter=False, keep_display=False, priva
             time.sleep(0.1)
 
 
+def demo_cells(filename):
+    import nbformat
+
+    book = nbformat.read(TESTS / filename, 4)
+    nbformat.validate(book)
+    assert book.metadata.kernelspec.name == live.KERNEL
+    assert nbformat.reads(nbformat.writes(book), 4) == book
+    cells = [cell for cell in book.cells if cell.cell_type == 'code']
+    for count, cell in enumerate(cells, 1):
+        assert len(cell.outputs) == 1, (filename, count)
+        saved = cell.outputs[0]
+        assert saved.output_type == 'execute_result', (filename, count)
+        assert saved.execution_count == cell.execution_count == count, (filename, count)
+    return cells
+
+
+def run_demo(script, demo, check):
+    if not __debug__:
+        raise SystemExit('Enable assertions.')
+    if len(sys.argv) == 1:
+        demo()
+    else:
+        import m10
+        m10.run(script, check)
+
+
 def evaluate(client, cells, *, checkout=False, suppressed=(), hide_converter=False):
     result = run([client, 'run', live.KERNEL, *cells.values()], checkout=checkout, hide_converter=hide_converter)
     events = {}

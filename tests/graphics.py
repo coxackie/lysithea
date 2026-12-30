@@ -2,16 +2,12 @@
 
 import base64
 from io import BytesIO
-from pathlib import Path
 import subprocess
-import sys
 from xml.etree import ElementTree as ET
 
-import nbformat
 from PIL import Image
 
 import headless
-import live
 import protocol
 from math_output import result
 
@@ -102,17 +98,9 @@ def figures(bundles):
 
 
 def demo(client=None):
-    book = nbformat.read(Path(__file__).with_name('graphics.ipynb'), 4)
-    nbformat.validate(book)
-    assert book.metadata.kernelspec.name == live.KERNEL and nbformat.reads(nbformat.writes(book), 4) == book
     bundles, history = {}, []
-    for cell in book.cells:
-        if cell.cell_type != 'code':
-            continue
-        saved, = cell.outputs
-        n = len(history) + 1
-        assert saved.execution_count == cell.execution_count == n and saved.output_type == 'execute_result'
-        data = saved.data if client is None else result(client, cell.source, n)[0]
+    for n, cell in enumerate(headless.demo_cells('graphics.ipynb'), 1):
+        data = cell.outputs[0].data if client is None else result(client, cell.source, n)[0]
         bundles[cell.id] = data
         history.append([1, n, [cell.source, data[PLAIN]]])
     assert len(bundles) == 16
@@ -195,10 +183,4 @@ def check(manager, client, isolated):
 
 
 if __name__ == '__main__':
-    if not __debug__:
-        raise SystemExit('Enable assertions.')
-    if len(sys.argv) == 1:
-        demo()
-    else:
-        import m10
-        m10.run(__file__, check)
+    headless.run_demo(__file__, demo, check)

@@ -3,13 +3,10 @@
 import math
 import os
 import re
-import sys
-import time
 from collections import Counter
 from itertools import product
 from pathlib import Path
 
-import nbformat
 from plotly.graph_objects import Figure
 
 import headless
@@ -115,16 +112,12 @@ def figure(data):
 
 
 def demo(client=None):
-    book = nbformat.read(Path(__file__).with_name('geometry.ipynb'), 4)
-    nbformat.validate(book)
-    assert book.metadata.kernelspec.name == live.KERNEL and nbformat.reads(nbformat.writes(book), 4) == book
-    cells = [c for c in book.cells if c.cell_type == 'code']
+    cells = headless.demo_cells('geometry.ipynb')
     assert len(cells) >= 10, len(cells)
     history = []
     for count, cell in enumerate(cells, 1):
-        assert cell.source.strip() and len(cell.outputs) == 1, count
-        saved, = cell.outputs
-        assert saved.output_type == 'execute_result' and saved.execution_count == cell.execution_count == count
+        assert cell.source.strip(), count
+        saved = cell.outputs[0]
         assert saved.metadata == {}
         figure(saved.data)
         if client is not None:
@@ -396,10 +389,7 @@ def recovery(manager, client, count, probe, reject, draw):
     probe(code + ';')
     probe('geoEntered', ['0'])
     reject(code)
-    parent = client.execute(code, allow_stdin=False, store_history=False)
-    _, results, streams = protocol.execution(client, parent, code, count, error='KeyboardInterrupt',
-                                             on_input=lambda: (time.sleep(.1), manager.interrupt_kernel()))
-    assert not results and not streams
+    protocol.interrupt_render(manager, client, code, count)
     probe('geoEntered', ['2'])
     mesh, = draw('Graphics3D[Cuboid[]]')['data']
     solid(mesh, 1)
@@ -451,10 +441,4 @@ def check(manager, client, isolated):
 
 
 if __name__ == '__main__':
-    if not __debug__:
-        raise SystemExit('Enable assertions.')
-    if len(sys.argv) == 1:
-        demo()
-    else:
-        import m10
-        m10.run(__file__, check)
+    headless.run_demo(__file__, demo, check)

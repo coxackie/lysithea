@@ -1,11 +1,5 @@
 """Check saved graphs offline. Add --run for one isolated checkout session."""
 
-import sys
-import time
-from pathlib import Path
-
-import nbformat
-
 import headless
 import live
 import protocol
@@ -65,16 +59,11 @@ def example(name, data):
 
 
 def demo(client=None):
-    book = nbformat.read(Path(__file__).with_name('graphs.ipynb'), 4)
-    nbformat.validate(book)
-    assert book.metadata.kernelspec.name == live.KERNEL and nbformat.reads(nbformat.writes(book), 4) == book
-    cells = [c for c in book.cells if c.cell_type == 'code']
+    cells = headless.demo_cells('graphs.ipynb')
     assert len(cells) == len({c.id for c in cells}) == 12
     history = []
     for n, cell in enumerate(cells, 1):
-        saved, = cell.outputs
-        assert saved.execution_count == cell.execution_count == n and saved.output_type == 'execute_result'
-        data = saved.data if client is None else result(client, cell.source, n)[0]
+        data = cell.outputs[0].data if client is None else result(client, cell.source, n)[0]
         example(cell.id, data)
         history.append([1, n, [cell.source, data[PLAIN]]])
     if client is not None:
@@ -169,10 +158,7 @@ def interrupt(manager, client, count, probe, show, reject):
     protocol.execute(client, 'slow', count, silent=True, user_expressions={'slow': 'slow'})
     probe('entered', ['0'])
     reject('slow')
-    parent = client.execute('slow', allow_stdin=False, store_history=False)
-    _, results, streams = protocol.execution(client, parent, 'slow', count, error='KeyboardInterrupt',
-                                             on_input=lambda: (time.sleep(0.1), manager.interrupt_kernel()))
-    assert not results and not streams
+    protocol.interrupt_render(manager, client, 'slow', count)
     probe('entered', ['2'])
     assert counts(parse(show('CycleGraph[5]'))) == (5, 5, 0)
     print('Silent conversion skipped, deadline, interrupt and recovery OK')
@@ -220,10 +206,4 @@ def check(manager, client, isolated):
 
 
 if __name__ == '__main__':
-    if not __debug__:
-        raise SystemExit('Enable assertions.')
-    if len(sys.argv) == 1:
-        demo()
-    else:
-        import m10
-        m10.run(__file__, check)
+    headless.run_demo(__file__, demo, check)

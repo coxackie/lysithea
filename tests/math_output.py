@@ -48,6 +48,8 @@ NORMAL = [
     ('6 * 7', '42'),
     ('1.25', '1.25'),
     ('"hello"', 'hello'),
+    ('""', ''),
+    ('"α<&>\\né"', 'α<&>\né'),
     ('"x^2 + 1/3"', 'x^2 + 1/3'),
     ('Hold[1 + 2]', 'Hold[1 + 2]'),
     ('{1, 2, 3}', '{1, 2, 3}'),
@@ -151,6 +153,10 @@ def check_boundaries(client, count):
     custom, _ = result(client, 'm9Custom', count, store_history=False)
     check_normal('m9Custom', custom, 'custom')
     protocol.execute(client, 'm9Formats', count, store_history=False, expected=['1'])
+    # Unlike explicit TeXForm, the output setting uses the HTML fallback.
+    data, _ = result(client, 'SetOptions[$Output, FormatType -> TeXForm]; 42', count, store_history=False)
+    protocol.execute(client, 'SetOptions[$Output, FormatType -> OutputForm];', count, store_history=False)
+    assert data == {PLAIN: '42', HTML: entities('$$42$$')}, data
     print(f'{len(EXACT)} exact formatting cases, bounds, fallback and single OutputForm pass OK')
 
 
@@ -190,9 +196,15 @@ def check_demo(client, count):
     print('All 18 saved mathematical results reproduced without rewriting the notebook')
 
 
+def entities(text):
+    return ''.join(f'&#{ord(char)};' for char in text)
+
+
 def check_normal(code, data, expected):
-    assert set(data) == {PLAIN, HTML} and data[HTML], (code, data)
+    assert set(data) == {PLAIN, HTML}, (code, data)
     assert data[PLAIN].strip() == expected, (code, data[PLAIN])
+    style = entities('font-family: "Courier New",Courier,monospace;')
+    assert data[HTML] == f'<pre style="{style}">{entities(data[PLAIN])}</pre>', (code, data)
 
 
 def check_history(client):

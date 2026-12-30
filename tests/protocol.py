@@ -3,6 +3,7 @@
 import argparse
 import json
 import tempfile
+import time
 from pathlib import Path
 
 from jupyter_client.manager import KernelManager
@@ -79,6 +80,16 @@ def execute(client, code, count, *, expected=(), error=None, **options):
                                         silent=options.get('silent', False), error=error)
     assert [r['text/plain'].strip() for r in results] == list(expected), (code, results)
     return reply, results, streams
+
+
+def interrupt_render(manager, client, code, count):
+    def interrupt():
+        time.sleep(0.1)
+        manager.interrupt_kernel()
+
+    parent = client.execute(code, allow_stdin=False, store_history=False)
+    _, results, streams = execution(client, parent, code, count, error='KeyboardInterrupt', on_input=interrupt)
+    assert not results and not streams
 
 
 def read(client, expression, count=0):
