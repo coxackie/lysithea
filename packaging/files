@@ -90,6 +90,8 @@ tests/registration.py
 tests/scenes-3d.ipynb
 tests/scenes-m6.ipynb
 tests/scenes.py
+tests/shutdown.c
+tests/shutdown.py
 tests/svg-m6.ipynb
 tests/tables.ipynb
 tests/tables.py

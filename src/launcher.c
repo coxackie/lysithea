@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __linux__
+#include <sys/wait.h>
+#endif
 #include "interrupts.h"
 #include <wstp.h>
 
@@ -97,6 +100,40 @@ static bool serve(WSLINK link, const path_char *script, const path_char *connect
     }
 }
 
+#ifdef __linux__
+/* WSTP can close the link before the Engine exits. Only WSTP spawns
+ * children here; after deinitialization the launcher is their sole reaper.
+ * Block before checking so an exit between waitpid and sigtimedwait wakes us. */
+static bool wait_for_engine(void) {
+    sigset_t exits;
+    sigemptyset(&exits);
+    sigaddset(&exits, SIGCHLD);
+    struct timespec deadline;
+    if (sigprocmask(SIG_BLOCK, &exits, NULL) || signal(SIGCHLD, SIG_DFL) == SIG_ERR ||
+        clock_gettime(CLOCK_MONOTONIC, &deadline)) return false;
+    deadline.tv_sec += 2;  /* Below jupyter_client's default 2.5 s before SIGTERM. */
+    for (;;) {
+        pid_t child = waitpid(-1, NULL, WNOHANG);
+        if (child > 0) continue;
+        if (child < 0 && errno != EINTR) return errno == ECHILD;
+
+        struct timespec left;
+        if (clock_gettime(CLOCK_MONOTONIC, &left)) return false;
+        left.tv_sec = deadline.tv_sec - left.tv_sec;
+        left.tv_nsec = deadline.tv_nsec - left.tv_nsec;
+        if (left.tv_nsec < 0) {
+            left.tv_sec--;
+            left.tv_nsec += 1000000000L;
+        }
+        if (left.tv_sec < 0) {
+            errno = ETIMEDOUT;
+            return false;
+        }
+        if (sigtimedwait(&exits, NULL, &left) < 0 && errno != EAGAIN && errno != EINTR) return false;
+    }
+}
+#endif
+
 #ifdef _WIN32
 int wmain(int argc, wchar_t **argv) {
 #else
@@ -119,5 +156,12 @@ int main(int argc, char **argv) {
     if (!ok) fprintf(stderr, "Wolfram adapter failed (WSTP error %d)\n", link ? WSError(link) : error);
     if (link) WSClose(link);
     WSDeinitialize(env);
+#ifdef __linux__
+    if (!wait_for_engine()) {
+        if (errno == ETIMEDOUT) fprintf(stderr, "Wolfram Engine shutdown timed out\n");
+        else perror("Waiting for Wolfram Engine");
+        return EXIT_FAILURE;
+    }
+#endif
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

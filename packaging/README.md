@@ -1,6 +1,6 @@
 # Packaging Lysithea
 
-**0.1.0 beta · publication requires approval.** The source release and any AUR submission
+**0.1.1 beta · publication requires approval.** The source release and any AUR submission
 are separate, manual decisions. The [project repository](https://github.com/coxackie/lysithea)
 is the source of the release asset. The packaging targets do not tag, upload,
 install or run Wolfram Engine.
@@ -24,18 +24,19 @@ install or run Wolfram Engine.
 ```sh
 work=$(mktemp -d) || exit 1
 make BUILD="$work" distcheck
-(cd "$work/dist" && sha256sum -c lysithea-0.1.0.tar.gz.sha256)
-tar -tzf "$work/dist/lysithea-0.1.0.tar.gz"
-tar -xzf "$work/dist/lysithea-0.1.0.tar.gz" -C "$work"
+(cd "$work/dist" && sha256sum -c lysithea-0.1.1.tar.gz.sha256)
+tar -tzf "$work/dist/lysithea-0.1.1.tar.gz"
+tar -xzf "$work/dist/lysithea-0.1.1.tar.gz" -C "$work"
 ```
 
 `distcheck` compares the archive with one rebuilt from its extracted tree. Check
-that the contents match the manifest under `lysithea-0.1.0/` and that document
+that the contents match the manifest under `lysithea-0.1.1/` and that document
 links work there. From the **extracted source root**, run:
 
 ```sh
 python3 -B tests/registration.py
 python3 -B tests/scenes.py
+python3 -B tests/shutdown.py  # Linux only; uses a stand-in for the Engine
 ```
 
 These checks do not start the Engine. Then follow the [live test instructions](../CONTRIBUTING.md#check-a-change)
@@ -48,7 +49,7 @@ failures and skips. Review saved examples offline as well.
 
 ## Arch Linux
 
-The package is `lysithea` **0.1.0-1** for x86-64. It conflicts with the private
+The package is `lysithea` **0.1.1-1** for x86-64. It conflicts with the private
 `jupyter-wolfram-language` package; it does not provide or replace it and has no
 epoch. [Check existing registrations](../docs/INSTALL.md#switching-from-a-private-build)
 before changing installations. Do not mix a manual build with a package.
@@ -68,10 +69,10 @@ discovered from the recipe's `/usr/bin/WolframKernel`. From the reviewed source 
 ```sh
 trial=$(mktemp -d) || exit 1
 make BUILD="$trial" aur-local
-cmp "$work/dist/lysithea-0.1.0.tar.gz" "$trial/aur-local/lysithea-0.1.0.tar.gz"
+cmp "$work/dist/lysithea-0.1.1.tar.gz" "$trial/aur-local/lysithea-0.1.1.tar.gz"
 makepkg -D "$trial/aur-local" --verifysource
 PKGDEST="$trial" makepkg -D "$trial/aur-local"
-package="$trial/lysithea-0.1.0-1-x86_64.pkg.tar.zst"
+package="$trial/lysithea-0.1.1-1-x86_64.pkg.tar.zst"
 pacman -Qip "$package"
 pacman -Qlp "$package"
 python3 -B tests/registration.py --package "$package"
@@ -93,8 +94,8 @@ For live checks on the trusted archive, close all other kernels, then run
 
 ## Manual release and AUR submission
 
-After approval, tag the reviewed revision **`v0.1.0`** (`v` plus `VERSION`).
-Attach the exact verified `lysithea-0.1.0.tar.gz` and its `.sha256` file, not a
+After approval, tag the reviewed revision **`v0.1.1`** (`v` plus `VERSION`).
+Attach the exact verified `lysithea-0.1.1.tar.gz` and its `.sha256` file, not a
 host-generated tag archive. Regenerate and recheck the archive if inputs change
 before publication. Never move a published tag or overwrite a released asset.
 
@@ -104,12 +105,12 @@ For a separate AUR submission, check that the default `REPO` is
 ```sh
 aur=$(mktemp -d) || exit 1
 make BUILD="$aur" aur
-cmp "$work/dist/lysithea-0.1.0.tar.gz" "$aur/dist/lysithea-0.1.0.tar.gz"
+cmp "$work/dist/lysithea-0.1.1.tar.gz" "$aur/dist/lysithea-0.1.1.tar.gz"
 makepkg -D "$aur/aur" --verifysource
 ```
 
 Check that `PKGBUILD` and `.SRCINFO` refer to
-`https://github.com/coxackie/lysithea/releases/download/v0.1.0/lysithea-0.1.0.tar.gz`. Verify the actual
+`https://github.com/coxackie/lysithea/releases/download/v0.1.1/lysithea-0.1.1.tar.gz`. Verify the actual
 download and checksum with an empty source cache and build the recipe in a
 clean environment. Never bypass a mismatch.
 

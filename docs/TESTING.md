@@ -8,6 +8,8 @@ Run these commands from the source root. Start with the offline checks. Before a
 
 **Without starting Wolfram Engine:** `python3 -B tests/registration.py` checks the example kernelspecs and builds into a temporary staging root. It requires the [build dependencies](INSTALL.md#manual-build) but does not install anything on the host. Use `--package PATH` to check a trusted Arch archive instead. Both modes compare the adapter's `LICENSE` byte for byte with the original and scan the Wolfram modules for the old `Interact` and cloud deployment code. Package mode also checks the Arch license and documentation link. `python3 -B tests/scenes.py` checks two saved 3D notebooks offline. The saved notebooks in `tests/` include original outputs from development builds, not fresh beta test results.
 
+On Linux, `python3 -B tests/shutdown.py` uses the installed WSTP SDK and a temporary stand-in instead of Wolfram Engine. It checks that the launcher waits for the child after the link closes and reports failure if the child takes too long. No activation or running kernel is needed.
+
 `python3 -B tests/graphics.py` validates `tests/graphics.ipynb` offline with `nbformat`, Pillow and `rsvg-convert`. It checks the saved SVGs, including the direction of the heat map, the hole in a filled region, bar and histogram geometry, error bars and labels.
 
 `python3 -B tests/layouts.py` validates the twelve saved SVG and plain-text pairs in `tests/layouts.ipynb` and checks notebook round-tripping without starting a kernel.
@@ -28,7 +30,7 @@ From the source root, close existing instances of the desktop client first. The 
 python3 -B tests/checkout.py iocaste
 ```
 
-For an optional check in a cell, ``WolframLanguageForJupyter`Private`lysitheaVersion`` must give `0.1.0`. The wrapper uses `build.py` with the same compiler and development requirements as a normal build. It can also run a CLI or Python peer. The peer checks the wire contract, not any particular GUI. Run these license-consuming checks **one at a time** after closing the GUI:
+For an optional check in a cell, ``WolframLanguageForJupyter`Private`lysitheaVersion`` must give `0.1.1`. The wrapper uses `build.py` with the same compiler and development requirements as a normal build. It can also run a CLI or Python peer. The peer checks the wire contract, not any particular GUI. Run these license-consuming checks **one at a time** after closing the GUI:
 
 ```sh
 python3 -B tests/math_output.py --run --checkout

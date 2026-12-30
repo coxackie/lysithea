@@ -32,7 +32,7 @@ Manipulate[Plot[Exp[-a x^2], {x, -3, 3}], {a, 1, 5, 1}]
 
 On Linux x86-64, install the [build dependencies](docs/INSTALL.md#manual-build),
 including Wolfram Engine 15 or later with its SDK (tested on 15).
-If Lysithea is already installed, [check the registration first](docs/INSTALL.md#switching-from-a-private-build):
+If Lysithea is already installed, [check the upgrade instructions](docs/INSTALL.md#upgrading):
 this command overwrites `kernel.json` in the target directory.
 
 From the source directory, install **for your user only**, without `sudo`:
@@ -46,7 +46,7 @@ This also [registers the kernel](docs/INSTALL.md#check-kernel-discovery) in
 [try the notebook](#try-it-in-a-notebook). Each session uses one licensed
 Engine process. Only run notebooks you trust.
 
-**0.1.0 beta.** [Upgrading](docs/INSTALL.md#switching-from-a-private-build) · [Arch Linux](docs/INSTALL.md#arch-linux) · [Uninstall](docs/INSTALL.md#uninstall)
+**0.1.1 beta.** [Upgrading](docs/INSTALL.md#upgrading) · [Arch Linux](docs/INSTALL.md#arch-linux) · [Uninstall](docs/INSTALL.md#uninstall)
 
 ## License and attribution
 

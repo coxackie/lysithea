@@ -1,6 +1,6 @@
 # Installing Lysithea
 
-[Lysithea](../README.md) · [Install for your user](#install-for-your-user) · [Check discovery](#check-kernel-discovery) · [Arch Linux](#arch-linux) · [Upgrading](#switching-from-a-private-build) · [Uninstall](#uninstall)
+[Lysithea](../README.md) · [Install for your user](#install-for-your-user) · [Check discovery](#check-kernel-discovery) · [Arch Linux](#arch-linux) · [Upgrading](#upgrading) · [Uninstall](#uninstall)
 
 Check [platform and client support](GUIDE.md#compatibility-and-limitations) first. A manual build installs the kernel and its registration. The guides and [sample notebook](gaussian.ipynb) are in the source tree and in the Arch package.
 
@@ -20,7 +20,7 @@ Install:
 
 On Linux, use your existing Wolfram Engine and [build dependencies](#manual-build). The Engine can be installed system-wide.
 
-**Already installed?** Shut down running Lysithea kernels and [check the registration](#switching-from-a-private-build) first. The command overwrites `~/.local/share/jupyter/kernels/lysithea/kernel.json`.
+**Already installed?** Shut down running Lysithea kernels and [check the upgrade instructions](#upgrading) first. The command overwrites `~/.local/share/jupyter/kernels/lysithea/kernel.json`.
 
 From the Lysithea source directory, run **without `sudo`**:
 
@@ -93,6 +93,21 @@ The package registers `lysithea` in `/usr/share/jupyter/kernels/lysithea/` and
 installs the notice at `/usr/share/licenses/lysithea/LICENSE`. Don’t mix package
 and manual installs in the same prefix or register the kernel twice. No separate
 `build.py` or `jupyter kernelspec install` step is needed.
+
+## Upgrading
+
+To upgrade from **0.1.0** to **0.1.1**, shut down running Lysithea kernels first.
+Use the same installation method:
+
+- **Manual build:** rerun [the install command](#install-for-your-user) from
+  the new source tree with the same prefix.
+- **Arch Linux:** review the updated [AUR recipe](#arch-linux) and check that
+  `pkgver` is `0.1.1` before running `makepkg -si` in the recipe directory.
+  Do not run `build.py` separately.
+
+Restart the client and [check discovery](#check-kernel-discovery). The kernel ID
+remains `lysithea`; you do not need to reselect it or rewrite notebooks.
+For an older private installation, follow the steps below instead.
 
 ## Switching from a private build
 

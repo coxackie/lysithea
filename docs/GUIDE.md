@@ -63,6 +63,8 @@ A stored Jupyter request gets one execution number, even if it fails or contains
 
 Try `x = 41;`, then interrupt `Pause[30]; x = 0;` using the frontend's **Interrupt** action. `x + 1` should return `42`. In the Cyllene and Ersa CLIs, Ctrl+C quits the client instead. Use only trusted notebooks and shut down idle kernels to release the license.
 
+On Linux, a normal shutdown or restart gives the Engine up to two seconds to exit after WSTP closes. If the launcher reports a timeout, check that the old Engine has stopped before starting another. A forced stop can bypass this wait.
+
 ## Reporting issues
 
 [Open a Lysithea issue](https://github.com/coxackie/lysithea/issues) for adapter problems, not an issue in Wolfram Research's upstream repository. Include your OS and architecture, Lysithea and Engine versions, client and version, installation method, and the smallest cell or steps that reproduce the problem. Describe expected and actual behavior, including whether a fresh kernel reproduces it. For startup failures include the selected kernelspec path and relevant, redacted build or launcher errors.

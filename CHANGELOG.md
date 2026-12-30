@@ -1,10 +1,18 @@
 # Lysithea changelog
 
-## Unreleased
+## 0.1.1 — Beta (2026-12-30)
+
+### Fixes
+
+- On Linux, wait for Wolfram Engine to exit before the launcher reports a
+  successful shutdown. This prevents a normal restart from starting a new
+  Engine while the previous one is still exiting.
 
 - Keep notebook variables such as `line`, `data` and `reply` separate from
   kernel internals. Assignments now survive across cells without changing
   the request loop.
+
+### Notebook output
 
 - Preview small [graphs and networks](docs/OUTPUTS.md#graphs-and-networks)
   as static SVGs, including directed edges, loops, parallel edges and weight
@@ -31,6 +39,11 @@
 - Display small rectangular `Dataset`, `Grid`, `TableForm` and association
   results as [tables](docs/OUTPUTS.md#tables) with quoted plain text and a
   standard Jupyter Data Resource. Bare matrices keep their mathematical layout.
+
+### Upgrading
+
+[Upgrading from 0.1.0](docs/INSTALL.md#upgrading) keeps the `lysithea` kernel ID.
+Existing notebooks need no changes. The Arch package version is `0.1.1-1`.
 
 ## 0.1.0 — First public beta (2026-12-26)
 
